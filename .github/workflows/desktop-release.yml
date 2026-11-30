@@ -3,18 +3,17 @@ name: XREPORT Windows desktop release
 on:
   push:
     tags: ['v*.*.*']
+  # Dispatch on the release tag (gh workflow run --ref vX.Y.Z), never on a
+  # branch: the release target must be the run's own commit, because GitHub
+  # refuses GITHUB_TOKEN a release whose target has different workflow files.
   workflow_dispatch:
     inputs:
-      version:
-        description: Release version (for example 3.1.0)
-        required: true
-        type: string
-      source_commit:
-        description: Immutable source commit used by the retained package run
-        required: false
-        type: string
       package_run_id:
         description: Earlier workflow run ID whose verified package artifacts should be approved and published
+        required: false
+        type: string
+      approval_commit:
+        description: Commit on the default branch holding the approved manifest and runtime audits (approval phase)
         required: false
         type: string
 
@@ -31,37 +30,43 @@ jobs:
           - variant: Cuda
             artifact: cuda
     env:
-      RELEASE_VERSION: ${{ inputs.version || github.ref_name }}
-      SOURCE_COMMIT: ${{ inputs.source_commit || github.sha }}
+      RELEASE_VERSION: ${{ github.ref_name }}
+      SOURCE_COMMIT: ${{ github.sha }}
+      PACKAGE_RUN_ID: ${{ inputs.package_run_id }}
+      APPROVAL_COMMIT: ${{ inputs.approval_commit }}
     permissions:
       actions: read
       contents: read
 
     steps:
-      - name: Checkout verification workspace
+      # Both phases run on the release tag: the tag commit is the build source
+      # and supplies the verification tooling.
+      - name: Checkout release tag
         uses: actions/checkout@v4
         with:
-          # The preparation phase builds from the dispatched ref (github.sha).
-          # The approval phase verifies retained packages with the tooling and
-          # recovered runtime audits committed at github.sha; the immutable
-          # build source stays pinned through SOURCE_COMMIT, the package
-          # checksums, and the approved validation manifest.
-          ref: ${{ inputs.package_run_id != '' && github.sha || inputs.source_commit || github.sha }}
+          ref: ${{ github.sha }}
           fetch-depth: 1
 
       - name: Validate workflow phase inputs
         shell: pwsh
         run: |
-          if ($env:SOURCE_COMMIT -notmatch '^[0-9a-f]{40}$') { throw "source_commit must be a 40-character commit SHA: $env:SOURCE_COMMIT" }
-          if ($env:RELEASE_VERSION -notmatch '^v?\d+\.\d+\.\d+$') { throw "Invalid release version: $env:RELEASE_VERSION" }
-          $hasPackageRun = -not [string]::IsNullOrWhiteSpace('${{ inputs.package_run_id }}')
-          $hasSourceCommit = -not [string]::IsNullOrWhiteSpace('${{ inputs.source_commit }}')
-          if ($hasPackageRun -and -not $hasSourceCommit) {
-            throw 'source_commit is required when package_run_id reuses a completed package run.'
+          if ($env:GITHUB_REF_TYPE -ne 'tag') { throw "Run this workflow on a release tag (gh workflow run --ref vX.Y.Z), not '$env:RELEASE_VERSION'." }
+          if ($env:RELEASE_VERSION -notmatch '^v\d+\.\d+\.\d+$') { throw "Invalid release tag: $env:RELEASE_VERSION" }
+          $hasPackageRun = -not [string]::IsNullOrWhiteSpace($env:PACKAGE_RUN_ID)
+          $hasApprovalCommit = -not [string]::IsNullOrWhiteSpace($env:APPROVAL_COMMIT)
+          if ($hasPackageRun -ne $hasApprovalCommit) {
+            throw 'package_run_id and approval_commit must be supplied together for the approval phase.'
           }
-          if (-not $hasPackageRun -and $hasSourceCommit) {
-            throw 'source_commit may only be supplied when package_run_id reuses a completed package run.'
-          }
+          if ($hasApprovalCommit -and $env:APPROVAL_COMMIT -notmatch '^[0-9a-f]{40}$') { throw "approval_commit must be a 40-character commit SHA: $env:APPROVAL_COMMIT" }
+
+      - name: Checkout approved manifest and runtime audits
+        if: ${{ inputs.package_run_id != '' }}
+        uses: actions/checkout@v4
+        with:
+          ref: ${{ inputs.approval_commit }}
+          path: approval
+          fetch-depth: 1
+          sparse-checkout: assets/docs
 
       - name: Download retained package outputs for approval phase
         if: ${{ inputs.package_run_id != '' }}
@@ -117,7 +122,7 @@ jobs:
           $verifyArguments = @{ Variant = '${{ matrix.artifact }}'; Version = $version; SourceCommit = $env:SOURCE_COMMIT }
           if ('${{ inputs.package_run_id }}' -ne '') {
             # The approval checkout has no build cache; use the audit committed beside the approval manifest.
-            $verifyArguments.RuntimeAudit = "assets/docs/validation/runtime-${{ matrix.artifact }}-$version.json"
+            $verifyArguments.RuntimeAudit = "approval/assets/docs/validation/runtime-${{ matrix.artifact }}-$version.json"
           }
           & .\app\desktop\build\verify_desktop_artifacts.ps1 @verifyArguments
           if ($LASTEXITCODE -ne 0) { throw "Artifact verification failed with exit code $LASTEXITCODE." }
@@ -140,7 +145,7 @@ jobs:
         if: ${{ inputs.package_run_id == '' }}
         shell: pwsh
         run: |
-          Add-Content -LiteralPath $env:GITHUB_STEP_SUMMARY -Value "Preparation complete for source commit ``$env:SOURCE_COMMIT``. Retain this workflow run ID and use it as ``package_run_id`` in the approval phase after committing the approved manifest."
+          Add-Content -LiteralPath $env:GITHUB_STEP_SUMMARY -Value "Preparation complete for source commit ``$env:SOURCE_COMMIT``. Retain this workflow run ID. After committing the approved manifest and runtime audits to the default branch, dispatch the approval phase on this tag with this run ID as ``package_run_id`` and that commit as ``approval_commit``."
 
   publish:
     name: Publish GitHub Release
@@ -152,30 +157,49 @@ jobs:
     permissions:
       contents: write
     env:
-      RELEASE_VERSION_INPUT: ${{ inputs.version || github.ref_name }}
-      SOURCE_COMMIT: ${{ inputs.source_commit }}
+      RELEASE_TAG: ${{ github.ref_name }}
+      SOURCE_COMMIT: ${{ github.sha }}
+      APPROVAL_COMMIT: ${{ inputs.approval_commit }}
 
     steps:
       - name: Resolve release version
         shell: bash
         run: |
-          version="${RELEASE_VERSION_INPUT#v}"
-          if [[ ! "$version" =~ ^[0-9]+\.[0-9]+\.[0-9]+$ ]]; then
-            echo "Invalid release version: $version" >&2
+          if [[ "$GITHUB_REF_TYPE" != "tag" || ! "$RELEASE_TAG" =~ ^v[0-9]+\.[0-9]+\.[0-9]+$ ]]; then
+            echo "The approval phase must run on a release tag, not '$RELEASE_TAG'." >&2
             exit 1
           fi
-          echo "RELEASE_VERSION=$version" >> "$GITHUB_ENV"
-          echo "RELEASE_TAG=v$version" >> "$GITHUB_ENV"
-          if [[ ! "$SOURCE_COMMIT" =~ ^[0-9a-f]{40}$ ]]; then
-            echo "The approval phase requires source_commit to identify the immutable package build." >&2
+          if [[ ! "$APPROVAL_COMMIT" =~ ^[0-9a-f]{40}$ ]]; then
+            echo "The approval phase requires approval_commit as a 40-character commit SHA." >&2
             exit 1
           fi
+          echo "RELEASE_VERSION=${RELEASE_TAG#v}" >> "$GITHUB_ENV"
 
-      - name: Check out exact source for release approval
+      - name: Check out release tag source
         uses: actions/checkout@v4
         with:
           ref: ${{ github.sha }}
           fetch-depth: 1
+
+      - name: Check out approved manifest
+        uses: actions/checkout@v4
+        with:
+          ref: ${{ inputs.approval_commit }}
+          path: approval
+          fetch-depth: 1
+          sparse-checkout: assets/docs
+
+      - name: Require the approval commit on the default branch
+        env:
+          GH_TOKEN: ${{ github.token }}
+          DEFAULT_BRANCH: ${{ github.event.repository.default_branch }}
+        shell: bash
+        run: |
+          status=$(gh api "repos/$GITHUB_REPOSITORY/compare/$APPROVAL_COMMIT...$DEFAULT_BRANCH" --jq .status)
+          if [[ "$status" != "ahead" && "$status" != "identical" ]]; then
+            echo "approval_commit $APPROVAL_COMMIT is not on $DEFAULT_BRANCH (compare status: $status)." >&2
+            exit 1
+          fi
 
       - name: Download verified package outputs
         uses: actions/download-artifact@v4
@@ -218,9 +242,9 @@ jobs:
         shell: bash
         run: |
           python app/desktop/build/verify_release_validation_manifest.py \
-            --manifest assets/docs/validation/approved-release-manifest.json \
+            --manifest approval/assets/docs/validation/approved-release-manifest.json \
             --release-root release-assets \
-            --repository-root "$GITHUB_WORKSPACE" \
+            --repository-root "$GITHUB_WORKSPACE/approval" \
             --source-commit "$SOURCE_COMMIT" \
             --version "$RELEASE_VERSION"
 
@@ -229,16 +253,8 @@ jobs:
           GH_TOKEN: ${{ github.token }}
         shell: bash
         run: |
-          if [[ "$GITHUB_REF_TYPE" == "tag" ]]; then
-            gh release create "$RELEASE_TAG" release-assets/* \
-              --repo "$GITHUB_REPOSITORY" \
-              --title "XREPORT $RELEASE_TAG" \
-              --generate-notes \
-              --verify-tag
-          else
-            gh release create "$RELEASE_TAG" release-assets/* \
-              --repo "$GITHUB_REPOSITORY" \
-              --title "XREPORT $RELEASE_TAG" \
-              --generate-notes \
-              --target "$SOURCE_COMMIT"
-          fi
+          gh release create "$RELEASE_TAG" release-assets/* \
+            --repo "$GITHUB_REPOSITORY" \
+            --title "XREPORT $RELEASE_TAG" \
+            --generate-notes \
+            --verify-tag

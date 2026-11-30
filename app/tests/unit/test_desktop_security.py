@@ -386,22 +386,28 @@ def test_desktop_release_uses_separate_build_and_approval_phases() -> None:
     ).read_text(encoding="utf-8")
 
     assert "package_run_id:" in workflow
-    assert "source_commit:" in workflow
+    assert "approval_commit:" in workflow
     assert "Download retained package outputs for approval phase" in workflow
     assert (
         "if: github.event_name == 'workflow_dispatch' && inputs.package_run_id != ''"
         in workflow
     )
     assert '--source-commit "$SOURCE_COMMIT"' in workflow
-    assert '--target "$SOURCE_COMMIT"' in workflow
+    # GITHUB_TOKEN gets HTTP 403 creating a release whose target commit has
+    # different workflow files from the run's commit, so the release must be
+    # created on the run's own tag rather than on a separate --target.
+    assert "SOURCE_COMMIT: ${{ github.sha }}" in workflow
+    assert "--verify-tag" in workflow
+    assert "--target" not in workflow
     # The packaging step must call a launcher script that exists in the repository.
     build_scripts = re.findall(r"& \.\\(\S+\.ps1) -Action BuildDesktopRelease", workflow)
     assert build_scripts
     assert all((repository_root / script).is_file() for script in build_scripts)
     # The approval checkout has no build cache, so it must verify against the
-    # runtime audit committed beside the approval manifest.
+    # runtime audit committed beside the approval manifest at approval_commit.
     assert (
-        '$verifyArguments.RuntimeAudit = "assets/docs/validation/runtime-' in workflow
+        '$verifyArguments.RuntimeAudit = "approval/assets/docs/validation/runtime-'
+        in workflow
     )
     assert "[string]$RuntimeAudit" in (
         repository_root / "app" / "desktop" / "build" / "verify_desktop_artifacts.ps1"

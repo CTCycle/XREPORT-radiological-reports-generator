@@ -1,5 +1,11 @@
 # Changelog
 
+## Unreleased
+
+### Release process
+
+- The desktop release workflow's approval phase now runs on the release tag (`gh workflow run desktop-release.yml --ref vX.Y.Z -f package_run_id=<run> -f approval_commit=<sha>`). It reads the approved manifest and runtime audits from `approval_commit`, which must be on `main`, and publishes with `--verify-tag`. The workflow's token got HTTP 403 when the 4.0.1 approval run (dispatched from `main`) created the release on the tagged commit, because the two commits had different workflow files. The `version` and `source_commit` inputs are removed.
+
 ## 4.0.1 (2026-11-25)
 
 Patch release. XREPORT Inference is still the only packaged application; databases, checkpoints and settings from 4.0.0 are used unchanged (no schema migration).

@@ -90,6 +90,27 @@ To re-verify CI-built artifacts outside the build runner, extract the
 approval phase does the same with the audits committed beside the approval
 manifest in `assets/docs/validation/runtime-<variant>-<version>.json`.
 
+`desktop-release.yml` runs in two phases, both on the release tag:
+
+1. Pushing tag `vX.Y.Z` runs the preparation phase, which builds, verifies and
+   smoke-tests both variants and retains them as run artifacts.
+2. After validation, commit the approved manifest and runtime audits to `main`,
+   then dispatch the approval phase on the same tag:
+
+   ```powershell
+   gh workflow run desktop-release.yml --ref vX.Y.Z -f package_run_id=<preparation run ID> -f approval_commit=<main commit SHA>
+   ```
+
+   It re-verifies the retained packages against the audits at
+   `approval_commit`, which must be on `main`, then publishes the release on
+   the tag.
+
+Never dispatch the approval phase from a branch. Publishing must target the
+run's own commit, because GitHub refuses the workflow token (HTTP 403) a
+release whose target commit has different workflow files. That is why the
+workflow used is the tagged copy: fix the workflow before tagging, and re-tag
+if the tagged copy is broken.
+
 The shell extracts atomically to
 `%LOCALAPPDATA%\XREPORT\runtime\<variant>\<version>\<payload-sha256>`. The
 backend executable and client are immutable there. First launch atomically

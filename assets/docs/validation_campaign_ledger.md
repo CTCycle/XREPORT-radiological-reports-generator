@@ -74,7 +74,17 @@ Last updated: 2026-11-27
   [v4.0.1](https://github.com/CTCycle/XREPORT-radiological-reports-generator/releases/tag/v4.0.1)
   (latest). All eight GitHub asset digests equal the manifest hashes, the tag
   resolves to `db4dc4e0`, and anonymous downloads return the expected files
-  and sizes. Investigate the workflow 403 before the next release.
+  and sizes.
+- Workflow 403 cause (diagnosed 2026-11-30): GitHub refuses a workflow's
+  `GITHUB_TOKEN` a release whose target commit has different
+  `.github/workflows` files from the commit the run started on, because that
+  case needs `workflows: write`, which `GITHUB_TOKEN` can never hold. The 4.0.1
+  run started at `c434cf0d`, whose `desktop-release.yml` differs from the
+  target `db4dc4e0` (the manifest-path fix), so it was refused. The 4.0.0 run
+  started at `96ed6794`, whose workflows matched its target `a01e7949`, so it
+  succeeded. Fix before the next release: give the publish step a token with
+  `contents` + `workflows` write, or avoid workflow edits between the source
+  and approval commits.
 
 ## Web application E2E audit (2026-11-18, `develop` at `f429e655`)
 
