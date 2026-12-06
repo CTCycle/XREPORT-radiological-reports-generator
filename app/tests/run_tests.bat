@@ -311,17 +311,26 @@ echo.
 
 :cleanup
 if "%STARTED_BACKEND%"=="1" (
-  for /f "tokens=5" %%P in ('netstat -ano ^| findstr /R "LISTENING" ^| findstr /R ":%FASTAPI_PORT% "') do taskkill /PID %%P /T /F >nul 2>&1
+  call :stop_test_listener FASTAPI_PORT
 )
 if "%STARTED_FRONTEND%"=="1" (
-  for /f "tokens=5" %%P in ('netstat -ano ^| findstr /R "LISTENING" ^| findstr /R ":%UI_PORT% "') do taskkill /PID %%P /T /F >nul 2>&1
+  call :stop_test_listener UI_PORT
 )
 if "%STARTED_STUDIO_BACKEND%"=="1" (
-  for /f "tokens=5" %%P in ('netstat -ano ^| findstr /R "LISTENING" ^| findstr /R ":%STUDIO_FASTAPI_PORT% "') do taskkill /PID %%P /T /F >nul 2>&1
+  call :stop_test_listener STUDIO_FASTAPI_PORT
 )
 if "%STARTED_STUDIO_FRONTEND%"=="1" (
-  for /f "tokens=5" %%P in ('netstat -ano ^| findstr /R "LISTENING" ^| findstr /R ":%STUDIO_UI_PORT% "') do taskkill /PID %%P /T /F >nul 2>&1
+  call :stop_test_listener STUDIO_UI_PORT
 )
 
 exit /b %TEST_RESULT%
 
+:stop_test_listener
+rem Match the local endpoint in a TCP listening row.
+powershell.exe -NoProfile -Command ^
+  "$port = 0; $value = [Environment]::GetEnvironmentVariable('%~1');" ^
+  "if (-not [int]::TryParse($value, [ref]$port) -or $port -lt 1 -or $port -gt 65535) { exit };" ^
+  "$pattern = '^\s*TCP\s+\S+:' + $port + '\s+\S+\s+(?:LISTENING|IN\s+ASCOLTO)\s+([1-9]\d*)\s*$';" ^
+  "$owners = foreach ($line in (netstat.exe -ano -p tcp)) { if ($line -match $pattern) { [int]$Matches[1] } };" ^
+  "foreach ($owner in ($owners | Sort-Object -Unique)) { taskkill.exe /PID $owner /T /F > $null 2>&1 }"
+exit /b
