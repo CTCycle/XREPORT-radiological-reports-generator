@@ -94,13 +94,15 @@ def test_frontend_freshness_validates_toolchain_and_built_outputs() -> None:
 
     assert '"npm=$NpmVersion"' in fingerprint
     assert '"npm=$NpmVersion"' in dependency_fingerprint
-    assert "Get-FileHash" in output_manifest
-    assert "ExpectedFiles[$index].sha256" in output_check
+    assert "size = [long]$file.Length" in output_manifest
+    assert "Get-FileHash" not in output_manifest
+    assert "ExpectedFiles[$index].size" in output_check
     assert "npm_version = $NpmVersion" in write_state
     assert "output_files = @($OutputFiles)" in write_state
     assert "state.npm_version" in status
     assert "Test-FrontendOutputManifestCurrent" in status
-    assert "'NpmVersionChanged'" in ensure
+    assert "Test-FrontendDependenciesReady" in ensure
+    assert "Get-FrontendDependencyStampPath" in _function_body("Test-FrontendDependenciesReady")
     assert "Invoke-FrontendBuild -Project $project" in rebuild
 
 

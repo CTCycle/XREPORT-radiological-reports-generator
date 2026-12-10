@@ -3,6 +3,7 @@ param(
     [ValidateSet('Launch', 'LaunchDesktopDev', 'BuildDesktopRelease', 'RemoveDesktopRelease', 'Install', 'InstallStudio', 'RebuildFrontend', 'InitializeDatabase', 'Test', 'RemoveLogs', 'ClearCache', 'RemoveCheckpoints', 'RemoveAllData', 'Uninstall', 'KillProcesses', 'Update', 'LaunchStudio')]
     [string]$Action,
     [switch]$Launch,
+    [switch]$RebuildFrontend,
     [ValidateSet('Xreport', 'Studio')]
     [string]$App = 'Xreport',
     [ValidateSet('Standard', 'Cuda')]
@@ -118,7 +119,7 @@ $NodeArchive = "node-v$NodeVersion-win-x64.zip"
 $NodeUrl = "https://nodejs.org/dist/v$NodeVersion/$NodeArchive"
 $NodeSha256 = '6c8d54f635feff4df76c2ca80f45332eb2ff57d25226edce36592e51a177ee33'
 $NpmVersion = '10.9.8'
-$FrontendBuildStateSchemaVersion = 2
+$FrontendBuildStateSchemaVersion = 3
 $RustVersion = '1.95.0'
 $script:NextProgressId = 1
 $script:ActiveProgressActivities = [Collections.Generic.Dictionary[int, string]]::new()
@@ -981,7 +982,17 @@ function Install-FrontendDependencies {
     if (-not (Test-Path -LiteralPath (Join-Path $ClientDir 'package-lock.json'))) {
         throw "Locked frontend installation requires $ClientDir\package-lock.json."
     }
+    # One stamp for the shared workspace: both apps reuse node_modules, and a
+    # missing or unreadable build state can no longer hide a lockfile change.
+    $stampPath = Get-FrontendDependencyStampPath
+    if (Test-Path -LiteralPath $stampPath) { Remove-Item -LiteralPath $stampPath -Force }
+    $dependencyFingerprint = Get-FrontendDependencyFingerprint
     Invoke-Checked -FilePath $NpmCmd -ArgumentList @('ci') -WorkingDirectory $ClientDir
+    [IO.File]::WriteAllText($stampPath, $dependencyFingerprint, [Text.UTF8Encoding]::new($false))
+}
+
+function Get-FrontendDependencyStampPath {
+    return Join-Path $ClientDir 'node_modules\.xreport-dependency-state'
 }
 
 function Install-DesktopDependencies {
@@ -1000,9 +1011,13 @@ function Get-FrontendBuildScript {
 }
 
 function Invoke-FrontendBuild {
-    param([string]$Project = 'client-angular')
+    param(
+        [string]$Project = 'client-angular',
+        [string]$InputFingerprint
+    )
 
-    $beforeFingerprint = Get-FrontendBuildFingerprint -Project $Project
+    # Reuse the launch status fingerprint when the caller already computed it.
+    $beforeFingerprint = if ($InputFingerprint) { $InputFingerprint } else { Get-FrontendBuildFingerprint -Project $Project }
     $beforeDependencyFingerprint = Get-FrontendDependencyFingerprint
     Write-Step "Building frontend ($Project)"
     Invoke-Checked -FilePath $NpmCmd -ArgumentList @('run', (Get-FrontendBuildScript -Project $Project)) -WorkingDirectory $ClientDir
@@ -1023,6 +1038,12 @@ function Invoke-FrontendBuild {
 }
 
 function Get-FrontendProductionInputRelativePaths {
+    param([string]$Project = 'client-angular')
+
+    # Each app builds from its own project plus the shared UI library; edits to
+    # the other app must not invalidate this one.
+    $projectRoot = if ($Project -eq 'studio-angular') { 'studio' } else { 'inference' }
+    $projectPattern = '(?i)^projects/(?:{0}|shared)/' -f $projectRoot
     $relativePaths = @(
         'angular.json',
         'package.json',
@@ -1041,6 +1062,7 @@ function Get-FrontendProductionInputRelativePaths {
                 throw "Frontend production input escaped the client directory: $($file.FullName)"
             }
             $relative = $fullPath.Substring($clientRootPrefix.Length).Replace('\', '/')
+            if ($relative -match '(?i)^projects/' -and $relative -notmatch $projectPattern) { continue }
             if ($relative -match '(?i)^projects/.+\.spec\.ts$' -or $relative -match '(?i)^projects/[^/]+/src/proxy(?:\.studio)?\.conf\.cjs$' -or $relative -match '(?i)^projects/[^/]+/tsconfig\.spec\.json$') { continue }
             $relativePaths += $relative
         }
@@ -1108,7 +1130,7 @@ function Get-FrontendBuildFingerprint {
     $context = @("schema=$FrontendBuildStateSchemaVersion", "node=$NodeVersion", "npm=$NpmVersion")
     # The XREPORT project keeps its original fingerprint; Studio adds its own context.
     if ($Project -ne 'client-angular') { $context += "project=$Project" }
-    return Get-FrontendFingerprint -RelativePaths (Get-FrontendProductionInputRelativePaths) -Context $context
+    return Get-FrontendFingerprint -RelativePaths (Get-FrontendProductionInputRelativePaths -Project $Project) -Context $context
 }
 
 function Get-FrontendDependencyFingerprint {
@@ -1134,10 +1156,10 @@ function Get-FrontendOutputManifest {
             throw "Frontend output escaped its browser directory: $($file.FullName)"
         }
         $relative = $fullPath.Substring($rootPrefix.Length).Replace('\', '/')
-        $digest = Get-FileHash -LiteralPath $fullPath -Algorithm SHA256
+        # Path and size detect missing or truncated output without hashing every bundle on each launch.
         [pscustomobject]@{
             path = $relative
-            sha256 = $digest.Hash.ToLowerInvariant()
+            size = [long]$file.Length
         }
     }
     return @($entries | Sort-Object -Property path)
@@ -1155,7 +1177,7 @@ function Test-FrontendOutputManifestCurrent {
 
     for ($index = 0; $index -lt $actualFiles.Count; $index++) {
         if ([string]$ExpectedFiles[$index].path -cne [string]$actualFiles[$index].path -or
-            [string]$ExpectedFiles[$index].sha256 -cne [string]$actualFiles[$index].sha256) {
+            [long]$ExpectedFiles[$index].size -ne [long]$actualFiles[$index].size) {
             return $false
         }
     }
@@ -1262,6 +1284,7 @@ function Get-FrontendBuildReasonDescription {
         DependencyManifestChanged = 'frontend dependencies have changed'
         ProductionInputChanged = 'frontend source or build settings have changed'
         OutputChanged = 'one or more generated frontend files have changed'
+        RebuildRequested = 'a rebuild was requested'
     }
     if ($descriptions.ContainsKey($Reason)) { return $descriptions[$Reason] }
     return $Reason.Replace('_', ' ').ToLowerInvariant()
@@ -1276,7 +1299,7 @@ function Ensure-FrontendBuild {
     $status = if ($null -eq $Status) { Get-FrontendBuildStatus -Project $Project } else { $Status }
     if ($status.IsCurrent) {
         Write-Ok 'Frontend production bundle is current; skipped Angular build.'
-        return $status
+        return
     }
 
     Write-Info "Frontend production bundle needs a rebuild because $(Get-FrontendBuildReasonDescription -Reason $status.Reason)."
@@ -1285,15 +1308,11 @@ function Ensure-FrontendBuild {
     if (-not (Test-PortableNodeRuntimeReady)) {
         Ensure-PortableNodeRuntime
     }
-    if ($status.Reason -in @('DependencyManifestChanged', 'NodeVersionChanged', 'NpmVersionChanged') -or -not (Test-FrontendDependenciesReady)) {
+    if (-not (Test-FrontendDependenciesReady)) {
         Install-FrontendDependencies -Locked
     }
-    Invoke-FrontendBuild -Project $Project
-    $finalStatus = Get-FrontendBuildStatus -Project $Project
-    if (-not $finalStatus.IsCurrent) {
-        throw "Frontend build completed without a current build-state manifest: $($finalStatus.Reason)"
-    }
-    return $finalStatus
+    # Invoke-FrontendBuild verifies the output and refuses to record a build whose inputs changed meanwhile.
+    Invoke-FrontendBuild -Project $Project -InputFingerprint $status.BuildFingerprint
 }
 
 function Test-FrontendDependenciesReady {
@@ -1302,13 +1321,18 @@ function Test-FrontendDependenciesReady {
     $frontendModules = Join-Path $ClientDir 'node_modules'
     $frontendInstallState = Join-Path $frontendModules '.package-lock.json'
     $frontendRunner = Join-Path $frontendModules '.bin\ng.cmd'
+    $stampPath = Get-FrontendDependencyStampPath
 
-    return (Test-Path -LiteralPath $NodeExe) -and
+    if (-not ((Test-Path -LiteralPath $NodeExe) -and
         (Test-Path -LiteralPath $NpmCmd) -and
         (Test-Path -LiteralPath $frontendPackage) -and
         (Test-Path -LiteralPath $frontendLock) -and
         (Test-Path -LiteralPath $frontendInstallState) -and
-        (Test-Path -LiteralPath $frontendRunner)
+        (Test-Path -LiteralPath $frontendRunner) -and
+        (Test-Path -LiteralPath $stampPath -PathType Leaf))) {
+        return $false
+    }
+    return ([IO.File]::ReadAllText($stampPath)).Trim() -eq (Get-FrontendDependencyFingerprint)
 }
 
 function Test-PortableNodeRuntimeReady {
@@ -1773,7 +1797,9 @@ function Invoke-Launch {
 
     $buildCheckStarted = $launchStopwatch.ElapsedMilliseconds
     try {
-        $buildStatus = Get-FrontendBuildStatus -Project $frontendProject
+        $buildStatus = if ($RebuildFrontend) {
+            [pscustomobject]@{ IsCurrent = $false; Reason = 'RebuildRequested'; BuildFingerprint = $null }
+        } else { Get-FrontendBuildStatus -Project $frontendProject }
         Write-Info "Frontend build status ($frontendProject): $(Get-FrontendBuildReasonDescription -Reason $buildStatus.Reason)."
     } finally {
         Write-LaunchTiming -Phase 'Frontend build check' -ElapsedMilliseconds ($launchStopwatch.ElapsedMilliseconds - $buildCheckStarted)
@@ -3138,6 +3164,9 @@ function Show-Menu {
 
 if ($Launch -and $Action) {
     throw 'Use either -Launch or -Action, not both.'
+}
+if ($RebuildFrontend -and -not $Launch -and $Action -notin @('Launch', 'LaunchStudio')) {
+    throw 'Use -RebuildFrontend together with -Launch.'
 }
 if ($AllDesktopReleases -and $Action -ne 'RemoveDesktopRelease') {
     throw '-AllDesktopReleases requires -Action RemoveDesktopRelease.'
