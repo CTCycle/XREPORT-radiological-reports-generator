@@ -1597,13 +1597,7 @@ def test_generate_rejects_empty_checkpoint_report(
 
         # -------------------------------------------------------------------------
         def load_tokenizer_and_configuration(self):
-            return FakeTokenizer(), {}
-
-    ###############################################################################
-    class FakeTokenizer:
-        # -------------------------------------------------------------------------
-        def get_vocab(self) -> dict[str, int]:
-            return {"[CLS]": 0}
+            return {}
 
     ###############################################################################
     class FakeDataLoader:

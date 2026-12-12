@@ -3,7 +3,7 @@ from __future__ import annotations
 from typing import Any
 
 import pandas as pd
-from sqlalchemy import exists, func, select
+from sqlalchemy import func, select
 
 from xreport_shared.common.constants import CHECKPOINT_EVALUATIONS_TABLE
 from xreport_studio.repositories.schemas.studio import (
@@ -330,18 +330,6 @@ class ValidationRepository(RepositorySupport):
         }
 
     # -------------------------------------------------------------------------
-    def validation_report_exists(self, dataset_name: str) -> bool:
-        dataset_id = self._get_dataset_id(str(dataset_name or "").strip())
-        if dataset_id is None:
-            return False
-        with self.database.read_session() as session:
-            return bool(
-                session.execute(
-                    select(exists().where(ValidationRun.dataset_id == dataset_id))
-                ).scalar()
-            )
-
-    # -------------------------------------------------------------------------
     def save_checkpoint_evaluation_report(self, report: dict[str, Any]) -> None:
         checkpoint = str(report.get("checkpoint") or "").strip()
         if not checkpoint:
@@ -401,63 +389,3 @@ class ValidationRepository(RepositorySupport):
             else {},
             "results": results if isinstance(results, dict) else {},
         }
-
-    # -------------------------------------------------------------------------
-    def checkpoint_evaluation_report_exists(self, checkpoint: str) -> bool:
-        checkpoint_name = str(checkpoint or "").strip()
-        if not checkpoint_name:
-            return False
-        with self.database.read_session() as session:
-            return bool(
-                session.execute(
-                    select(
-                        exists().where(
-                            CheckpointEvaluation.checkpoint_id
-                            == Checkpoint.checkpoint_id,
-                            Checkpoint.name_key == normalize_key(checkpoint_name),
-                        )
-                    )
-                ).scalar()
-            )
-
-    # -------------------------------------------------------------------------
-    def list_checkpoint_evaluations(
-        self, checkpoint: str | None = None, *, limit: int = 50, offset: int = 0
-    ) -> list[dict[str, Any]]:
-        if limit < 1 or limit > 500:
-            raise ValueError("limit must be between 1 and 500")
-        if offset < 0:
-            raise ValueError("offset must be >= 0")
-        statement = (
-            select(
-                CheckpointEvaluation.executed_at,
-                CheckpointEvaluation.metrics_json,
-                CheckpointEvaluation.results_json,
-                Checkpoint.name,
-            )
-            .join(
-                Checkpoint,
-                Checkpoint.checkpoint_id == CheckpointEvaluation.checkpoint_id,
-            )
-            .order_by(
-                CheckpointEvaluation.executed_at.desc(),
-                CheckpointEvaluation.evaluation_id.desc(),
-            )
-            .limit(limit)
-            .offset(offset)
-        )
-        if checkpoint:
-            statement = statement.where(
-                Checkpoint.name_key == normalize_key(checkpoint)
-            )
-        with self.database.read_session() as session:
-            rows = session.execute(statement).all()
-        return [
-            {
-                "date": self._format_datetime(row[0]),
-                "metrics": self._parse_json(row[1], default=[]),
-                "results": self._parse_json(row[2], default={}),
-                "checkpoint": row[3],
-            }
-            for row in rows
-        ]

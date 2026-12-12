@@ -466,7 +466,7 @@ def run_checkpoint_evaluation_job(
     jm.update_progress(job_id, 30.0)
     if jm.should_stop(job_id):
         return {}
-    evaluator = CheckpointEvaluator(model, train_config, model_metadata)
+    evaluator = CheckpointEvaluator(model, model_metadata)
     validation_data = _load_checkpoint_validation_data(metrics, train_config)
     metric_results = _run_checkpoint_metrics(
         evaluator,
@@ -708,7 +708,7 @@ class ValidationService:
     # -------------------------------------------------------------------------
     async def run_validation(self, request: ValidationRequest) -> JobStartResponse:
         """Run validation analytics on the current dataset."""
-        if self.job_manager.is_job_running("validation"):
+        if self.job_manager.is_job_running(self.JOB_TYPE_VALIDATION):
             raise ConflictError(
                 detail="Validation is already in progress",
             )
@@ -720,7 +720,7 @@ class ValidationService:
 
         try:
             job_id = self.job_manager.start_job(
-                job_type="validation",
+                job_type=self.JOB_TYPE_VALIDATION,
                 runner=run_validation_job,
                 poll_interval=settings.jobs.polling_interval,
                 kwargs={
@@ -822,7 +822,7 @@ class ValidationService:
         request: CheckpointEvaluationRequest,
     ) -> JobStartResponse:
         """Evaluate a model checkpoint using selected metrics."""
-        if self.job_manager.is_job_running("checkpoint_evaluation"):
+        if self.job_manager.is_job_running(self.JOB_TYPE_EVALUATION):
             raise ConflictError(
                 detail="Checkpoint evaluation is already in progress",
             )
@@ -852,7 +852,7 @@ class ValidationService:
 
         try:
             job_id = self.job_manager.start_job(
-                job_type="checkpoint_evaluation",
+                job_type=self.JOB_TYPE_EVALUATION,
                 runner=run_checkpoint_evaluation_job,
                 poll_interval=settings.jobs.polling_interval,
                 kwargs={

@@ -21,7 +21,7 @@ from xreport_shared.domain.jobs import JobStartResponse
 from xreport_studio.services.dataset_processing import DatasetProcessingService
 from xreport_shared.services.errors import ConflictError
 from xreport_studio.services.preparation import PreparationService
-from xreport_studio.services.training import TrainingRuntime, TrainingService
+from xreport_studio.services.training import TrainingService
 from xreport_studio.services.upload import UploadState
 from xreport_studio.services.validation_runs import ValidationService
 
@@ -161,7 +161,6 @@ def test_training_start_rejects_an_existing_checkpoint_name() -> None:
 
     service = TrainingService(
         job_manager=JobManager(),
-        training_runtime=TrainingRuntime(),
         checkpoint_repository=CheckpointRepositoryStub(),  # type: ignore[arg-type]
     )
 
@@ -177,7 +176,6 @@ def test_concurrent_training_starts_are_atomically_rejected(
     manager = JobManager()
     service = TrainingService(
         job_manager=manager,
-        training_runtime=TrainingRuntime(),
         checkpoint_repository=object(),  # type: ignore[arg-type]
     )
 

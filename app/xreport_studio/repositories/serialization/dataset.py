@@ -14,10 +14,8 @@ from xreport_shared.common.constants import (
     DATASET_RECORDS_TABLE,
     TEXT_SANITIZER_VERSION,
     TRAINING_SAMPLES_TABLE,
-    VALID_IMAGE_EXTENSIONS,
 )
 from xreport_shared.common.utils.logger import logger
-from xreport_shared.repositories.database import Database
 from xreport_studio.repositories.schemas.studio import (
     Dataset,
     DatasetRecord,
@@ -27,8 +25,6 @@ from xreport_studio.repositories.schemas.studio import (
 )
 from xreport_shared.repositories.schemas.normalization import normalize_key
 from xreport_shared.repositories.serialization.support import RepositorySupport
-
-VALID_EXTENSIONS = VALID_IMAGE_EXTENSIONS
 
 
 ###############################################################################
@@ -51,16 +47,6 @@ class DatasetIntegrityError(ValueError):
 
 ###############################################################################
 class DatasetRepository(RepositorySupport):
-    # -------------------------------------------------------------------------
-    def __init__(
-        self,
-        database: Database | None = None,
-    ) -> None:
-        super().__init__(database)
-        self.img_shape = (224, 224)
-        self.num_channels = 3
-        self.valid_extensions = VALID_EXTENSIONS
-
     # -------------------------------------------------------------------------
     @staticmethod
     def generate_hashcode(metadata: dict[str, Any]) -> str:
@@ -142,25 +128,6 @@ class DatasetRepository(RepositorySupport):
         logger.info("Validated image paths: %s valid records", len(clean_dataset))
 
         return clean_dataset
-
-    # -------------------------------------------------------------------------
-    def get_img_path_from_directory(
-        self, path: str | Path, sample_size: float = 1.0
-    ) -> list[str]:
-        directory_path = Path(path)
-        if not any(directory_path.iterdir()):
-            logger.error("No images found in %s, please add them and try again.", path)
-            return []
-
-        logger.debug("Valid extensions are: %s", self.valid_extensions)
-        matching_files = [
-            file_path
-            for file_path in directory_path.rglob("*")
-            if file_path.is_file() and file_path.suffix.lower() in self.valid_extensions
-        ]
-        if sample_size < 1.0:
-            matching_files = matching_files[: int(sample_size * len(matching_files))]
-        return [str(file_path) for file_path in matching_files]
 
     # -------------------------------------------------------------------------
     def load_source_dataset(

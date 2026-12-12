@@ -80,11 +80,6 @@ class MaskedAccuracy(Metric):
         return self.total / (self.count + backend.epsilon())
 
     # -------------------------------------------------------------------------
-    def reset_states(self) -> None:
-        self.total.assign(0)
-        self.count.assign(0)
-
-    # -------------------------------------------------------------------------
     def get_config(self) -> dict[str, Any]:
         base_config = super(MaskedAccuracy, self).get_config()
         return {**base_config, "name": self.name, "pad_token_id": self.pad_token_id}

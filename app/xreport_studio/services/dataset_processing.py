@@ -5,7 +5,7 @@ from typing import TYPE_CHECKING, Any
 
 from xreport_shared.common.utils.logger import logger
 from xreport_shared.models.training.processing import (
-    TextSanitizer,
+    sanitize_text,
     TokenizerHandler,
     TrainValidationSplit,
 )
@@ -117,8 +117,7 @@ class DatasetProcessingService:
         configuration["dataset_name"] = dataset_name
         configuration["source_dataset"] = source_dataset_name
 
-        sanitizer = TextSanitizer(configuration)
-        processed_data = sanitizer.sanitize_text(dataset)
+        processed_data = sanitize_text(dataset)
         logger.info("Text sanitization completed")
 
         self.job_manager.update_progress(job_id, 30.0)

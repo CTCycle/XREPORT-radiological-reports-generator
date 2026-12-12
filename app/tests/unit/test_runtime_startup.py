@@ -222,7 +222,7 @@ with ThreadPoolExecutor(max_workers=len(module_names)) as pool:
 
 from xreport_shared.repositories.serialization.model import ModelSerializer
 from xreport_studio.services.preparation import get_preparation_service
-from xreport_studio.services.training import TrainingService, get_training_runtime, get_training_service
+from xreport_studio.services.training import TrainingService, get_training_service
 from xreport_studio.services.validation_runs import get_validation_service
 
 with ThreadPoolExecutor(max_workers=3) as pool:
@@ -250,7 +250,6 @@ with TemporaryDirectory() as directory:
 
     listing = TrainingService(
         job_manager=object(),
-        training_runtime=get_training_runtime(),
         checkpoint_repository=CheckpointRepositoryStub(),
     ).get_checkpoints()
 

@@ -317,10 +317,6 @@ class TransformerEncoder(layers.Layer):
         return output
 
     # -------------------------------------------------------------------------
-    def get_attention_scores(self) -> dict[str, Any]:
-        return {}
-
-    # -------------------------------------------------------------------------
     def get_config(self) -> dict[str, Any]:
         config = super(TransformerEncoder, self).get_config()
         config.update(
@@ -450,10 +446,6 @@ class TransformerDecoder(layers.Layer):
         logits = self.addnorm3([ffn, addnorm_out2])
 
         return logits
-
-    # -------------------------------------------------------------------------
-    def get_attention_scores(self) -> dict[str, Any]:
-        return {}
 
     # -------------------------------------------------------------------------
     def get_causal_attention_mask(self, inputs: Any) -> Any:

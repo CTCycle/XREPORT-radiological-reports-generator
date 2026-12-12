@@ -25,12 +25,10 @@ class XRAYDataset(Dataset):
         data: pd.DataFrame,
         training: bool,
         image_transform: transforms.Compose | None = None,
-        target_transform: Any = None,
     ) -> None:
         self.paths = data["path"].to_numpy(dtype="object", copy=False)
         self.training = training
         self.transform = image_transform
-        self.target_transform = target_transform
         self.tokens: np.ndarray | None = None
 
         if self.training:
@@ -140,16 +138,12 @@ class XRAYDataLoader:
         return image_tensor.detach().cpu().numpy()
 
     # -------------------------------------------------------------------------
-    def build_training_dataloader(
-        self, data: pd.DataFrame, batch_size: int | None = None
-    ) -> DataLoader:
-        batch_size = self.batch_size if batch_size is None else batch_size
-
+    def build_training_dataloader(self, data: pd.DataFrame) -> DataLoader:
         training_transforms = self._get_transforms(training=True)
         dataset = XRAYDataset(data, training=True, image_transform=training_transforms)
 
         loader_settings: dict[str, Any] = {
-            "batch_size": batch_size,
+            "batch_size": self.batch_size,
             "shuffle": self.shuffle,
             "num_workers": self.num_workers,
             "pin_memory": self.pin_memory,
@@ -163,29 +157,21 @@ class XRAYDataLoader:
         return DataLoader(dataset, **loader_settings)
 
     # -------------------------------------------------------------------------
-    def build_inference_dataloader(
-        self,
-        data: pd.DataFrame,
-        batch_size: int | None = None,
-        buffer_size: int | None = None,
-    ) -> DataLoader:
-        batch_size = self.inference_batch_size if batch_size is None else batch_size
-        num_workers = self.num_workers if buffer_size is None else buffer_size
-
+    def build_inference_dataloader(self, data: pd.DataFrame) -> DataLoader:
         inference_transforms = self._get_transforms(training=False)
         dataset = XRAYDataset(
             data, training=False, image_transform=inference_transforms
         )
 
         loader_settings: dict[str, Any] = {
-            "batch_size": batch_size,
+            "batch_size": self.inference_batch_size,
             "shuffle": False,
-            "num_workers": num_workers,
+            "num_workers": self.num_workers,
             "pin_memory": self.pin_memory,
             "drop_last": False,
         }
 
-        if num_workers > 0:
+        if self.num_workers > 0:
             loader_settings["prefetch_factor"] = self.prefetch_factor
             loader_settings["persistent_workers"] = self.persistent_workers
 

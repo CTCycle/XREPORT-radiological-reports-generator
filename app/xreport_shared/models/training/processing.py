@@ -15,12 +15,7 @@ class TrainValidationSplit:
     def __init__(self, configuration: dict[str, Any], dataframe: pd.DataFrame) -> None:
         self.validation_size = configuration.get("validation_size", 0.2)
         self.seed = configuration.get("split_seed", 42)
-        self.train_size = 1.0 - self.validation_size
         self.dataframe = dataframe
-
-        total_samples = len(dataframe)
-        self.train_samples = int(total_samples * self.train_size)
-        self.val_samples = int(total_samples * self.validation_size)
 
     # -------------------------------------------------------------------------
     def split_train_and_validation(self) -> pd.DataFrame:
@@ -37,9 +32,6 @@ class TrainValidationSplit:
         validation_samples = int(total_samples * validation_size)
         validation_samples = min(max(validation_samples, 0), total_samples)
 
-        self.val_samples = validation_samples
-        self.train_samples = total_samples - validation_samples
-
         dataframe["split"] = "train"
         if validation_samples > 0:
             dataframe.loc[: validation_samples - 1, "split"] = "validation"
@@ -48,16 +40,9 @@ class TrainValidationSplit:
 
 
 ###############################################################################
-class TextSanitizer:
-    # -------------------------------------------------------------------------
-    def __init__(self, configuration: dict[str, Any]) -> None:
-        self.max_report_size = configuration.get("max_report_size", 200)
-        self.configuration = configuration
-
-    # -------------------------------------------------------------------------
-    def sanitize_text(self, dataset: pd.DataFrame) -> pd.DataFrame:
-        dataset["text"] = dataset["text"].str.replace(r"[^a-zA-Z0-9\s]", "", regex=True)
-        return dataset
+def sanitize_text(dataset: pd.DataFrame) -> pd.DataFrame:
+    dataset["text"] = dataset["text"].str.replace(r"[^a-zA-Z0-9\s]", "", regex=True)
+    return dataset
 
 
 ###############################################################################
@@ -187,9 +172,6 @@ class TokenizerHandler:
         )
         # `len(tokenizer)` includes added tokens, which `vocab` omits.
         self.vocabulary_size = len(self.tokenizer) if self.tokenizer is not None else 0
-        self.pad_token = (
-            self.tokenizer.pad_token_id if self.tokenizer is not None else None
-        )
         self.revision = (
             cached_tokenizer_revision(self.tokenizer_id)
             if self.tokenizer_id is not None

@@ -87,15 +87,13 @@ class XReportCheckpointProvider:
         generator = text_generator_type(
             model, model_metadata, model_metadata.get("max_report_size", 200)
         )
-        tokenizers_info = generator.load_tokenizer_and_configuration()
-        if tokenizers_info is None:
+        tokenizer_config = generator.load_tokenizer_and_configuration()
+        if tokenizer_config is None:
             raise RuntimeError("Failed to load tokenizer")
-        tokenizer, tokenizer_config = tokenizers_info
         generator_fn = generator.generator_image_methods.get(generation_mode)
         if generator_fn is None:
             raise RuntimeError(f"Unknown generation mode: {generation_mode}")
         reports: dict[str, str] = {}
-        vocabulary = tokenizer.get_vocab()
         dataloader = dataloader_type(model_metadata, shuffle=False)
         inference_metadata: list[dict[str, Any]] = []
         for image_index, stored_image in enumerate(images, start=1):
@@ -105,9 +103,7 @@ class XReportCheckpointProvider:
                 image = dataloader.prepare_inference_image_bytes(stored_image.data)
             except Exception as exc:  # noqa: BLE001
                 raise RuntimeError("Failed to decode inference image") from exc
-            report = generator_fn(
-                tokenizer_config, vocabulary, image, stream_callback=None
-            )
+            report = generator_fn(tokenizer_config, image)
             if (
                 not report.strip()
                 or "\x00" in report

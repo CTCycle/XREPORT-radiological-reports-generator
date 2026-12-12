@@ -73,7 +73,7 @@ MAX_TOTAL_IMAGE_BYTES = 64 * 1024 * 1024
 # [DATABASE TABLES]
 ###############################################################################
 DATASET_RECORDS_TABLE = "dataset_records"
-# Bump when `TextSanitizer` changes so cached token sequences are not reused.
+# Bump when `sanitize_text` changes so cached token sequences are not reused.
 TEXT_SANITIZER_VERSION = 1
 TRAINING_SAMPLES_TABLE = "training_samples"
 CHECKPOINT_EVALUATIONS_TABLE = "checkpoint_evaluations"

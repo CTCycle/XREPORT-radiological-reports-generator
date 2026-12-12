@@ -1,7 +1,5 @@
 from __future__ import annotations
 
-from collections.abc import Callable
-from functools import partial
 from pathlib import Path
 from typing import Any
 
@@ -25,18 +23,6 @@ def normalize_beam_score(
 
 
 ###############################################################################
-def emit_image_stream_token(
-    stream_callback: Callable[[int, str, int, int], None] | None,
-    image_index: int,
-    token: str,
-    step: int,
-    total: int,
-) -> None:
-    if stream_callback is not None:
-        stream_callback(image_index, token, step, total)
-
-
-###############################################################################
 class TextGenerator:
     # -------------------------------------------------------------------------
     def __init__(
@@ -44,42 +30,29 @@ class TextGenerator:
         model: Model,
         configuration: dict[str, Any],
         max_report_size: int = 200,
-        seed: int = 42,
     ) -> None:
-        set_random_seed(seed)
+        set_random_seed(42)
         self.model = model
         self.configuration = configuration
         self.max_report_size = max_report_size
-        self.img_shape = (224, 224)
-        self.num_channels = 3
-        self.generator_methods = {
-            "greedy_search": self.generate_with_greedy_search,
-            "beam_search": self.generate_with_beam_search,
-        }
         self.generator_image_methods = {
             "greedy_search": self.generate_with_greedy_search_from_image,
             "beam_search": self.generate_with_beam_search_from_image,
         }
 
     # -------------------------------------------------------------------------
-    def load_tokenizer_and_configuration(
-        self,
-    ) -> tuple[Any, dict[str, Any]] | None:
+    def load_tokenizer_and_configuration(self) -> dict[str, Any] | None:
         tokenization = TokenizerHandler(self.configuration)
         if tokenization.tokenizer is None:
             return None
 
-        tokenizer = tokenization.tokenizer
         # The special-token ids recorded when the dataset was processed are mandatory.
-        tokenizer_parameters = {
-            "vocabulary_size": tokenization.vocabulary_size,
+        return {
             "start_token_idx": self._recorded_id("start_token_id"),
             "end_token_idx": self._recorded_id("end_token_id"),
             "pad_token_idx": self._recorded_id("pad_token_id"),
-            "tokenizer": tokenizer,
+            "tokenizer": tokenization.tokenizer,
         }
-
-        return tokenizer, tokenizer_parameters
 
     # -------------------------------------------------------------------------
     def _recorded_id(self, key: str) -> int:
@@ -106,11 +79,6 @@ class TextGenerator:
         )
 
         return str(text).strip()
-
-    # -------------------------------------------------------------------------
-    @staticmethod
-    def _token_text(tokenizer_config: dict[str, Any], token_id: int) -> str:
-        return str(tokenizer_config["tokenizer"].decode([token_id]))
 
     # -------------------------------------------------------------------------
     def _build_sequence_input(
@@ -175,28 +143,6 @@ class TextGenerator:
         )[:beam_width]
 
     # -------------------------------------------------------------------------
-    def _stream_best_beam_token(
-        self,
-        beams: list[tuple[list[int], float]],
-        tokenizer_config: dict[str, Any],
-        step: int,
-        stream_callback: Callable[[str, int, int], None] | None,
-    ) -> None:
-        if stream_callback is None or not beams:
-            return
-
-        best_seq = beams[0][0]
-        if len(best_seq) <= 1:
-            return
-
-        if best_seq[-1] == tokenizer_config["end_token_idx"]:
-            return
-
-        stream_callback(
-            self._token_text(tokenizer_config, best_seq[-1]), step, self.max_report_size
-        )
-
-    # -------------------------------------------------------------------------
     def _all_beams_ended(
         self,
         beams: list[tuple[list[int], float]],
@@ -208,9 +154,7 @@ class TextGenerator:
     def generate_with_greedy_search_from_image(
         self,
         tokenizer_config: dict[str, Any],
-        vocabulary: dict[str, int],
         image: np.ndarray,
-        stream_callback: Callable[[str, int, int], None] | None = None,
     ) -> str:
         start_token_idx = tokenizer_config["start_token_idx"]
         end_token_idx = tokenizer_config["end_token_idx"]
@@ -235,13 +179,6 @@ class TextGenerator:
 
             seq_input[0, i] = next_token_idx
 
-            if stream_callback is not None:
-                stream_callback(
-                    self._token_text(tokenizer_config, next_token_idx),
-                    i,
-                    self.max_report_size,
-                )
-
         report = self.translate_tokens_to_text(seq_input, tokenizer_config)
         logger.info(f"Generated report: {report[:100]}...")
 
@@ -251,30 +188,21 @@ class TextGenerator:
     def generate_with_greedy_search(
         self,
         tokenizer_config: dict[str, Any],
-        vocabulary: dict[str, int],
         image_path: str,
-        stream_callback: Callable[[str, int, int], None] | None = None,
     ) -> str:
         logger.info(f"Generating report for image {Path(image_path).name}")
         dataloader = XRAYDataLoader(self.configuration, shuffle=False)
         image = dataloader.prepare_inference_image(image_path)
 
-        return self.generate_with_greedy_search_from_image(
-            tokenizer_config,
-            vocabulary,
-            image,
-            stream_callback=stream_callback,
-        )
+        return self.generate_with_greedy_search_from_image(tokenizer_config, image)
 
     # -------------------------------------------------------------------------
     def generate_with_beam_search_from_image(
         self,
         tokenizer_config: dict[str, Any],
-        vocabulary: dict[str, int],
         image: np.ndarray,
         beam_width: int = 3,
         length_penalty: float = 0.6,
-        stream_callback: Callable[[str, int, int], None] | None = None,
     ) -> str:
         start_token_idx = tokenizer_config["start_token_idx"]
         end_token_idx = tokenizer_config["end_token_idx"]
@@ -286,7 +214,7 @@ class TextGenerator:
         # Initialize beam: (sequence, cumulative_log_prob)
         beams: list[tuple[list[int], float]] = [([start_token_idx], 0.0)]
 
-        for step in range(1, self.max_report_size):
+        for _ in range(1, self.max_report_size):
             all_candidates: list[tuple[list[int], float]] = []
 
             for seq, score in beams:
@@ -302,13 +230,6 @@ class TextGenerator:
                 )
 
             beams = self._select_top_beams(all_candidates, beam_width, length_penalty)
-            self._stream_best_beam_token(
-                beams=beams,
-                tokenizer_config=tokenizer_config,
-                step=step,
-                stream_callback=stream_callback,
-            )
-
             if self._all_beams_ended(beams, end_token_idx):
                 break
 
@@ -319,46 +240,6 @@ class TextGenerator:
         logger.info(f"Generated report: {report[:100]}...")
 
         return report
-
-    # -------------------------------------------------------------------------
-    def generate_with_beam_search(
-        self,
-        tokenizer_config: dict[str, Any],
-        vocabulary: dict[str, int],
-        image_path: str,
-        beam_width: int = 3,
-        length_penalty: float = 0.6,
-        stream_callback: Callable[[str, int, int], None] | None = None,
-    ) -> str:
-        logger.info(f"Generating report for image {Path(image_path).name}")
-        dataloader = XRAYDataLoader(self.configuration, shuffle=False)
-        image = dataloader.prepare_inference_image(image_path)
-
-        return self.generate_with_beam_search_from_image(
-            tokenizer_config,
-            vocabulary,
-            image,
-            beam_width=beam_width,
-            length_penalty=length_penalty,
-            stream_callback=stream_callback,
-        )
-
-    # -------------------------------------------------------------------------
-    def _resolve_generation_methods(
-        self,
-        method: str,
-    ) -> tuple[Callable[..., str], Callable[..., str]] | None:
-        generator_fn = self.generator_methods.get(method)
-        if generator_fn is None:
-            logger.error(f"Unknown generation method: {method}")
-            return None
-
-        image_generator_fn = self.generator_image_methods.get(method)
-        if image_generator_fn is None:
-            logger.error(f"Unknown generation method: {method}")
-            return None
-
-        return generator_fn, image_generator_fn
 
     # -------------------------------------------------------------------------
     def _ensure_numpy_batch(self, batch: Any) -> np.ndarray:
@@ -372,8 +253,6 @@ class TextGenerator:
         self,
         images_path: list[str],
         tokenizer_config: dict[str, Any],
-        vocabulary: dict[str, int],
-        image_generator_fn: Callable[..., str],
     ) -> dict[str, str]:
         reports: dict[str, str] = {}
         data = pd.DataFrame({"path": images_path})
@@ -392,11 +271,8 @@ class TextGenerator:
                 if image_index >= total_images:
                     break
 
-                report = image_generator_fn(
-                    tokenizer_config,
-                    vocabulary,
-                    item,
-                    stream_callback=None,
+                report = self.generate_with_greedy_search_from_image(
+                    tokenizer_config, item
                 )
                 reports[images_path[image_index]] = report
                 image_index += 1
@@ -404,67 +280,20 @@ class TextGenerator:
         return reports
 
     # -------------------------------------------------------------------------
-    def _build_image_stream_callback(
-        self,
-        stream_callback: Callable[[int, str, int, int], None] | None,
-        image_index: int,
-    ) -> Callable[[str, int, int], None]:
-        return partial(emit_image_stream_token, stream_callback, image_index)
-
-    # -------------------------------------------------------------------------
-    def _generate_reports_with_streaming(
-        self,
-        images_path: list[str],
-        tokenizer_config: dict[str, Any],
-        vocabulary: dict[str, int],
-        generator_fn: Callable[..., str],
-        stream_callback: Callable[[int, str, int, int], None] | None,
-    ) -> dict[str, str]:
-        reports: dict[str, str] = {}
-
-        for idx, path in enumerate(images_path):
-            report = generator_fn(
-                tokenizer_config,
-                vocabulary,
-                path,
-                stream_callback=self._build_image_stream_callback(stream_callback, idx),
-            )
-            reports[path] = report
-
-        return reports
-
-    # -------------------------------------------------------------------------
     def generate_radiological_reports(
         self,
         images_path: list[str],
-        method: str = "greedy_search",
-        stream_callback: Callable[[int, str, int, int], None] | None = None,
     ) -> dict[str, str] | None:
-        tokenizers_info = self.load_tokenizer_and_configuration()
-        if tokenizers_info is None:
+        """Greedy-decode a report for each image path."""
+        tokenizer_config = self.load_tokenizer_and_configuration()
+        if tokenizer_config is None:
             logger.error("Failed to load tokenizer")
             return None
 
-        tokenizer, tokenizer_config = tokenizers_info
-        vocabulary = tokenizer.get_vocab()
+        if len(images_path) > 1:
+            return self._generate_reports_from_batches(images_path, tokenizer_config)
 
-        generation_methods = self._resolve_generation_methods(method)
-        if generation_methods is None:
-            return None
-        generator_fn, image_generator_fn = generation_methods
-
-        if stream_callback is None and len(images_path) > 1:
-            return self._generate_reports_from_batches(
-                images_path=images_path,
-                tokenizer_config=tokenizer_config,
-                vocabulary=vocabulary,
-                image_generator_fn=image_generator_fn,
-            )
-
-        return self._generate_reports_with_streaming(
-            images_path=images_path,
-            tokenizer_config=tokenizer_config,
-            vocabulary=vocabulary,
-            generator_fn=generator_fn,
-            stream_callback=stream_callback,
-        )
+        return {
+            path: self.generate_with_greedy_search(tokenizer_config, path)
+            for path in images_path
+        }

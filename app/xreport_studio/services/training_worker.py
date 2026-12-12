@@ -155,35 +155,6 @@ class QueueProgressReporter:
         self.worker = worker
 
     # -------------------------------------------------------------------------
-    def drain_queue(self) -> None:
-        """Coalesce only plot messages without discarding critical updates."""
-
-        retained: list[object] = []
-        latest_plot: object | None = None
-        while True:
-            try:
-                message = self.target_queue.get_nowait()
-            except queue.Empty:
-                break
-            except EOFError, OSError:
-                break
-            if isinstance(message, dict) and message.get("type") == "training_plot":
-                latest_plot = message
-            else:
-                retained.append(message)
-
-        for message in retained:
-            try:
-                self.target_queue.put(message, block=False)
-            except Exception:  # noqa: BLE001
-                return
-        if latest_plot is not None:
-            try:
-                self.target_queue.put(latest_plot, block=False)
-            except Exception:  # noqa: BLE001
-                return
-
-    # -------------------------------------------------------------------------
     def __call__(self, message: dict[str, Any]) -> None:
         message_type = message.get("type")
         if message_type == WORKER_LIFECYCLE_MESSAGE_TYPE and self.worker is not None:
@@ -327,7 +298,6 @@ class ProcessWorker:
         self.lifecycle_phase: str | None = None
         self.job_id: str | None = None
         self.started_at: float | None = None
-        self._terminated = False
 
     # -------------------------------------------------------------------------
     def start(
@@ -350,15 +320,10 @@ class ProcessWorker:
         )
         self.process = process
         self.started_at = time.monotonic()
-        self._terminated = False
         process.start()
 
     # -------------------------------------------------------------------------
     def stop(self) -> None:
-        self.stop_event.set()
-
-    # -------------------------------------------------------------------------
-    def interrupt(self) -> None:
         self.stop_event.set()
 
     # -------------------------------------------------------------------------
@@ -416,17 +381,6 @@ class ProcessWorker:
             self.lifecycle_phase = phase
 
     # -------------------------------------------------------------------------
-    def drain_progress(self) -> None:
-        for target_queue in (self.progress_queue, self.plot_queue):
-            while True:
-                try:
-                    target_queue.get_nowait()
-                except queue.Empty:
-                    break
-                except EOFError, OSError:
-                    break
-
-    # -------------------------------------------------------------------------
     def read_result(self, timeout: float = 0.5) -> dict[str, Any] | None:
         try:
             if timeout > 0:
@@ -482,7 +436,6 @@ class ProcessWorker:
                 )
             except OSError, subprocess.TimeoutExpired:
                 logger.warning("Timed out terminating training worker tree pid=%s", pid)
-            self._terminated = True
             return
         try:
             pgid = os.getpgid(pid)
@@ -499,7 +452,6 @@ class ProcessWorker:
                     os.killpg(pgid, signal.SIGKILL)
         except ProcessLookupError:
             return
-        self._terminated = True
 
     # -------------------------------------------------------------------------
     @property

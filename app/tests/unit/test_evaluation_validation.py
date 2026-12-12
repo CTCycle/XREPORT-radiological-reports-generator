@@ -37,7 +37,6 @@ def test_preflight_rejects_checkpoint_sequence_length_mismatch() -> None:
 
     evaluator = evaluation_service.CheckpointEvaluator(
         model=ModelStub(),
-        train_config={},
         model_metadata={},
     )
     batch = (

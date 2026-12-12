@@ -21,11 +21,9 @@ class CheckpointEvaluator:
     def __init__(
         self,
         model: Any,
-        train_config: dict[str, Any],
         model_metadata: dict[str, Any],
     ) -> None:
         self.model = model
-        self.train_config = train_config
         self.model_metadata = model_metadata
         self.max_report_size = model_metadata.get("max_report_size", 200)
 
@@ -228,9 +226,7 @@ class CheckpointEvaluator:
         logger.info(f"Generating reports for {actual_samples} images...")
 
         # Generate reports using greedy decoding
-        generated_reports = generator.generate_radiological_reports(
-            sampled_images, method="greedy_search"
-        )
+        generated_reports = generator.generate_radiological_reports(sampled_images)
 
         if generated_reports is None:
             logger.warning("Failed to generate reports for BLEU scoring")

@@ -82,15 +82,6 @@ def _configured_watchdog_timeout(name: str, default: float) -> float:
 
 
 ###############################################################################
-class TrainingRuntime:
-    """Owns only the internal worker handle for the active training job."""
-
-    # -------------------------------------------------------------------------
-    def __init__(self) -> None:
-        self.worker: ProcessWorker | None = None
-
-
-###############################################################################
 @dataclass
 class _TrainingWatchdogState:
     started_at: float
@@ -165,12 +156,6 @@ class _TrainingWatchdogState:
         if now - progress_reference >= phase_timeout_seconds:
             return "worker_phase_timeout"
         return None
-
-
-###############################################################################
-@lru_cache(maxsize=1)
-def get_training_runtime() -> TrainingRuntime:
-    return TrainingRuntime()
 
 
 ###############################################################################
@@ -626,9 +611,7 @@ def run_training_job(
     job_id: str,
 ) -> dict[str, Any]:
     """Blocking training function that runs in background thread."""
-    training_runtime = get_training_runtime()
     worker = ProcessWorker()
-    training_runtime.worker = worker
     try:
         worker.start(
             target=run_training_process,
@@ -647,7 +630,6 @@ def run_training_job(
             worker.terminate()
             worker.join(timeout=5)
         worker.cleanup()
-        training_runtime.worker = None
 
 
 ###############################################################################
@@ -658,9 +640,7 @@ def run_resume_training_job(
     poll_interval: float = 1.0,
 ) -> dict[str, Any]:
     """Blocking resume training function that runs in background thread."""
-    training_runtime = get_training_runtime()
     worker = ProcessWorker()
-    training_runtime.worker = worker
     try:
         worker.start(
             target=run_resume_training_process,
@@ -683,24 +663,20 @@ def run_resume_training_job(
             worker.terminate()
             worker.join(timeout=5)
         worker.cleanup()
-        training_runtime.worker = None
 
 
 ###############################################################################
 class TrainingService:
     JOB_TYPE = "training"
-    CHECKPOINT_EMPTY_MESSAGE = "Checkpoint name cannot be empty"
     NO_TRAINING_DATA_MESSAGE = "No training data found. Please process a dataset first."
 
     # -------------------------------------------------------------------------
     def __init__(
         self,
         job_manager: JobManager,
-        training_runtime: TrainingRuntime,
         checkpoint_repository: CheckpointRepository,
     ) -> None:
         self.job_manager = job_manager
-        self.training_runtime = training_runtime
         self.checkpoint_repository = checkpoint_repository
 
     # -------------------------------------------------------------------------
@@ -722,18 +698,6 @@ class TrainingService:
             raise BadRequestError(detail=exc.detail) from exc
         configuration["architecture"] = architecture.model_dump()
         configuration["architecture_preset"] = {"key": key, "name": name}
-
-    # -------------------------------------------------------------------------
-    def initialize_job_result(
-        self, job_id: str, total_epochs: int, current_epoch: int = 0
-    ) -> None:
-        self.job_manager.update_result(
-            job_id,
-            self.build_initial_job_result(
-                total_epochs=total_epochs,
-                current_epoch=current_epoch,
-            ),
-        )
 
     # -------------------------------------------------------------------------
     @staticmethod
@@ -1058,6 +1022,5 @@ class TrainingService:
 def get_training_service() -> TrainingService:
     return TrainingService(
         job_manager=get_job_manager(),
-        training_runtime=get_training_runtime(),
         checkpoint_repository=CheckpointRepository(),
     )

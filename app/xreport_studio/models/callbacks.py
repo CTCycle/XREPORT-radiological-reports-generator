@@ -28,16 +28,10 @@ class TrainingInterruptCallback(Callback):
         stop_event: Any | None = None,
     ) -> None:
         super().__init__()
-        self.should_stop = False
         self.worker = worker
         self.stop_event = stop_event
         self.stop_logged = False
         self.model: keras.Model
-
-    # -------------------------------------------------------------------------
-    def request_stop(self) -> None:
-        self.should_stop = True
-        logger.info("Training stop requested")
 
     # -------------------------------------------------------------------------
     def is_stop_requested(self) -> bool:
@@ -47,8 +41,6 @@ class TrainingInterruptCallback(Callback):
                     return True
             except Exception:  # noqa: BLE001
                 pass
-        if self.should_stop:
-            return True
         if self.stop_event is not None and self.stop_event.is_set():
             return True
         return False
@@ -77,11 +69,6 @@ class TrainingInterruptCallback(Callback):
 
     # -------------------------------------------------------------------------
     def on_train_begin(self, logs: dict | None = None) -> None:
-        self.apply_stop_if_requested()
-
-    # -------------------------------------------------------------------------
-    def on_batch_end(self, batch: int, logs: dict | None = None) -> None:
-        self.raise_if_interrupted()
         self.apply_stop_if_requested()
 
     # -------------------------------------------------------------------------

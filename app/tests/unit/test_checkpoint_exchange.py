@@ -19,7 +19,7 @@ from xreport_shared.services import checkpoint_exchange as exchange
 from xreport_shared.services.errors import BadRequestError, ConflictError
 from xreport_shared.services.jobs import JobExecutionError
 from xreport_shared.services.jobs import JobAlreadyRunningError, JobManager
-from xreport_studio.services.training import TrainingRuntime, TrainingService
+from xreport_studio.services.training import TrainingService
 
 REVISION = "a" * 40
 
@@ -44,7 +44,7 @@ def test_export_training_and_deletion_are_serialized(first: str, second: str) ->
     try:
         with pytest.raises(JobAlreadyRunningError):
             manager.start_job(second, runner, require_idle=True)
-        service = TrainingService(manager, TrainingRuntime(), FakeCheckpoints())  # type: ignore[arg-type]
+        service = TrainingService(manager, FakeCheckpoints())  # type: ignore[arg-type]
         with pytest.raises(ConflictError, match="training or export"):
             service.delete_checkpoint("run1")
     finally:
