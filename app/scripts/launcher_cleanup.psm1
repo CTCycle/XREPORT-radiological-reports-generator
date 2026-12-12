@@ -91,26 +91,23 @@ function Test-CleanupReparseChain {
     return (-not $withinAllowedRoot)
 }
 
-function Test-CleanupAncestorReparseChain {
-    param([string]$Path, [string]$AllowedRoot)
-    try {
-        $cursor = [IO.Path]::GetDirectoryName([IO.Path]::GetFullPath($Path).TrimEnd('\', '/'))
-        $root = [IO.Path]::GetFullPath($AllowedRoot).TrimEnd('\', '/')
-    } catch { return $false }
-    while (-not [string]::IsNullOrWhiteSpace($cursor)) {
-        $cursor = $cursor.TrimEnd('\', '/')
-        if (-not (Test-CleanupPathUnderRoot -Path $cursor -Root $root)) { return $false }
-        try {
-            if (([IO.File]::GetAttributes($cursor) -band [IO.FileAttributes]::ReparsePoint) -ne 0) { return $false }
-        } catch [IO.FileNotFoundException] {
-        } catch [IO.DirectoryNotFoundException] {
-        } catch { return $false }
-        if ($cursor.Equals($root, [StringComparison]::OrdinalIgnoreCase)) { return $true }
-        $parent = [IO.Path]::GetDirectoryName($cursor)
-        if ([string]::IsNullOrWhiteSpace($parent) -or $parent -eq $cursor) { break }
-        $cursor = $parent
-    }
-    return $false
+function Get-XReportDesktopBuildStatePaths {
+    # Generated desktop output, shared by cache cleanup, uninstall and release cleanup.
+    param([Parameter(Mandatory = $true)][string]$RepoRoot)
+
+    foreach ($relativePath in @(
+        'src-tauri\target',
+        'build\__pycache__',
+        'build\runtime-staging',
+        'build\pyinstaller',
+        'build\cpu-overlay',
+        'build\cargo-target',
+        'src-tauri\generated',
+        'src-tauri\gen',
+        # Obsolete nested build output from early desktop builds.
+        'src-tauri\app',
+        'src-tauri\ui'
+    )) { Join-Path $RepoRoot "app\desktop\$relativePath" }
 }
 
 function New-XReportCleanupPlan {
@@ -124,11 +121,11 @@ function New-XReportCleanupPlan {
     if ($roots.Count -eq 0) { throw 'At least one validated cleanup root is required.' }
     $items = [Collections.Generic.List[object]]::new()
     foreach ($spec in $Targets) {
-        $pathValue = if ($spec -is [string]) { [string]$spec } else { [string]$spec.Path }
-        $label = if ($spec -is [string]) { 'Application cleanup' } elseif ($spec.Label) { [string]$spec.Label } else { 'Application cleanup' }
-        $keepRoot = if ($spec -is [string]) { $false } else { [bool]$spec.KeepRoot }
-        $preserveNames = if ($spec -is [string] -or -not $spec.PreserveNames) { @() } else { @($spec.PreserveNames | ForEach-Object { [string]$_ }) }
-        $planError = if ($spec -isnot [string] -and $spec.PSObject.Properties['PlanError']) { [string]$spec.PlanError } else { '' }
+        $pathValue = [string]$spec.Path
+        $label = if ($spec.Label) { [string]$spec.Label } else { 'Application cleanup' }
+        $keepRoot = [bool]$spec.KeepRoot
+        $preserveNames = if ($spec.PreserveNames) { @($spec.PreserveNames | ForEach-Object { [string]$_ }) } else { @() }
+        $planError = if ($spec.PSObject.Properties['PlanError']) { [string]$spec.PlanError } else { '' }
         try { $target = ConvertTo-CleanupFullPath -Path $pathValue }
         catch {
             [void]$items.Add([pscustomobject]@{ Path = $pathValue; Label = $label; KeepRoot = $keepRoot; PreserveNames = $preserveNames; AllowedRoot = $null; Status = 'Failed'; Message = $_.Exception.Message })
@@ -163,7 +160,7 @@ function New-XReportCleanupPlan {
         [void]$items.Add([pscustomobject]@{ Path = $target; Label = $label; KeepRoot = $keepRoot; PreserveNames = $preserveNames; AllowedRoot = $allowedRoot; Status = 'Ready'; Message = '' })
     }
 
-    return [pscustomobject]@{ Items = @($items); AllowedRoots = $roots; CreatedAt = [DateTime]::UtcNow }
+    return [pscustomobject]@{ Items = @($items) }
 }
 
 function Add-CleanupFailure {
@@ -389,18 +386,8 @@ function Get-XReportCacheTargets {
 
     foreach ($path in @(
         (Join-Path $RepoRoot 'app\desktop\node_modules\.cache'),
-        (Join-Path $RepoRoot 'app\desktop\node_modules\.vite'),
-        (Join-Path $RepoRoot 'app\desktop\src-tauri\target'),
-        (Join-Path $RepoRoot 'app\desktop\build\__pycache__'),
-        (Join-Path $RepoRoot 'app\desktop\build\runtime-staging'),
-        (Join-Path $RepoRoot 'app\desktop\build\pyinstaller'),
-        (Join-Path $RepoRoot 'app\desktop\build\cpu-overlay'),
-        (Join-Path $RepoRoot 'app\desktop\build\cargo-target'),
-        (Join-Path $RepoRoot 'app\desktop\src-tauri\generated'),
-        (Join-Path $RepoRoot 'app\desktop\src-tauri\gen'),
-        (Join-Path $RepoRoot 'app\desktop\src-tauri\app'),
-        (Join-Path $RepoRoot 'app\desktop\src-tauri\ui')
-    )) { & $add $path 'Generated desktop build state' }
+        (Join-Path $RepoRoot 'app\desktop\node_modules\.vite')
+    ) + @(Get-XReportDesktopBuildStatePaths -RepoRoot $RepoRoot)) { & $add $path 'Generated desktop build state' }
     $qaCacheRoot = Join-Path $RepoRoot 'app\server\assets\QA'
     if (Test-Path -LiteralPath $qaCacheRoot -PathType Container) {
         if (-not (Test-CleanupReparseChain -Path $qaCacheRoot -AllowedRoot $RepoRoot)) {
@@ -573,9 +560,6 @@ function Get-XReportUninstallTargets {
     )
 
     $root = [IO.Path]::GetFullPath($RepoRoot)
-    $desktopRoot = Join-Path $root 'app\desktop'
-    $desktopBuild = Join-Path $desktopRoot 'build'
-    $tauriRoot = Join-Path $desktopRoot 'src-tauri'
     $targets = [Collections.Generic.List[object]]::new()
     [void]$targets.Add([pscustomobject]@{ Path = (Join-Path $root 'runtimes'); Label = 'Repository-managed portable runtimes and caches'; KeepRoot = $true; PreserveNames = @('.gitkeep') })
     foreach ($path in @(
@@ -585,18 +569,8 @@ function Get-XReportUninstallTargets {
         (Join-Path $root 'app\client\node_modules'),
         (Join-Path $root 'app\client\dist'),
         (Join-Path $root 'app\client\dist-ssr'),
-        (Join-Path $desktopRoot 'node_modules'),
-        (Join-Path $desktopBuild '__pycache__'),
-        (Join-Path $desktopBuild 'runtime-staging'),
-        (Join-Path $desktopBuild 'pyinstaller'),
-        (Join-Path $desktopBuild 'cpu-overlay'),
-        (Join-Path $desktopBuild 'cargo-target'),
-        (Join-Path $tauriRoot 'target'),
-        (Join-Path $tauriRoot 'app'),
-        (Join-Path $tauriRoot 'gen'),
-        (Join-Path $tauriRoot 'ui'),
-        (Join-Path $tauriRoot 'generated')
-    )) {
+        (Join-Path $root 'app\desktop\node_modules')
+    ) + @(Get-XReportDesktopBuildStatePaths -RepoRoot $root)) {
         [void]$targets.Add([pscustomobject]@{ Path = $path; Label = 'Repository-generated runtime, dependency, or build output'; KeepRoot = $false; PreserveNames = @() })
     }
 
@@ -714,4 +688,4 @@ function Invoke-XReportMsiUninstall {
     }
 }
 
-Export-ModuleMember -Function New-XReportCleanupPlan, Invoke-XReportCleanupPlan, Get-XReportApplicationDataTargets, Get-XReportCacheTargets, Get-XReportUninstallTargets, Resolve-XReportStoragePointer, Select-XReportMsiProducts, Invoke-XReportMsiUninstall
+Export-ModuleMember -Function Get-XReportDesktopBuildStatePaths, New-XReportCleanupPlan, Invoke-XReportCleanupPlan, Get-XReportApplicationDataTargets, Get-XReportCacheTargets, Get-XReportUninstallTargets, Resolve-XReportStoragePointer, Select-XReportMsiProducts, Invoke-XReportMsiUninstall

@@ -164,7 +164,6 @@ function Start-LauncherProgress {
 function Update-LauncherProgress {
     param(
         [Parameter(Mandatory = $true)][int]$Id,
-        [Parameter(Mandatory = $true)][string]$Activity,
         [Parameter(Mandatory = $true)][string]$Status,
         [Nullable[int]]$PercentComplete
     )
@@ -286,7 +285,6 @@ function Initialize-Environment {
     $env:UV_CACHE_DIR = $UvCacheDir
     $env:PIP_CACHE_DIR = $PipCacheDir
     $env:NPM_CONFIG_CACHE = $NpmCacheDir
-    $env:npm_config_cache = $NpmCacheDir
     $env:PLAYWRIGHT_BROWSERS_PATH = $PlaywrightBrowsersCacheDir
     $env:PYTEST_CACHE_DIR = $PytestCacheDir
     $env:PYTEST_BASETEMP = $PytestTempDir
@@ -331,12 +329,12 @@ function Invoke-DownloadAndExtract {
         New-Item -ItemType Directory -Path (Split-Path -Parent $ArchivePath) -Force | Out-Null
         New-Item -ItemType Directory -Path $DestinationPath -Force | Out-Null
         Invoke-WebRequest -UseBasicParsing -Uri $Uri -OutFile $ArchivePath
-        Update-LauncherProgress -Id $progressId -Activity $activity -Status 'Hashing downloaded archive'
+        Update-LauncherProgress -Id $progressId -Status 'Hashing downloaded archive'
         $actualSha256 = (Get-FileHash -Algorithm SHA256 -LiteralPath $ArchivePath).Hash.ToLowerInvariant()
         if ($actualSha256 -ne $ExpectedSha256.ToLowerInvariant()) {
             throw "Downloaded archive hash mismatch for $Uri. Expected $ExpectedSha256; got $actualSha256."
         }
-        Update-LauncherProgress -Id $progressId -Activity $activity -Status 'Extracting archive'
+        Update-LauncherProgress -Id $progressId -Status 'Extracting archive'
         Expand-Archive -LiteralPath $ArchivePath -DestinationPath $DestinationPath -Force
     } finally {
         [void](Remove-LauncherPath -Path $ArchivePath -PreserveNames @() -Activity 'XREPORT: remove downloaded archive')
@@ -388,12 +386,12 @@ function Invoke-HealthCheck {
             }
             $elapsed = [int](([DateTime]::Now - $deadline.AddSeconds(-$TimeoutSeconds)).TotalSeconds)
             if (-not $SuppressProgress) {
-                Update-LauncherProgress -Id $progressId -Activity $activity -Status "Waiting for healthy response; ${elapsed}s elapsed"
+                Update-LauncherProgress -Id $progressId -Status "Waiting for healthy response; ${elapsed}s elapsed"
             }
             try {
                 $response = Invoke-WebRequest -UseBasicParsing -Uri $Uri -TimeoutSec 2
                 if ($response.StatusCode -ge 200 -and $response.StatusCode -lt 300) {
-                    return $true
+                    return
                 }
             } catch {
                 Start-Sleep -Seconds 1
@@ -667,6 +665,25 @@ function Import-XReportEnvironment {
     return $values
 }
 
+function Test-PyInstallerImportable {
+    param([ref]$ProbeOutput)
+
+    $probeScript = @'
+import PyInstaller
+import win32ctypes
+import win32ctypes.pywin32
+print(PyInstaller.__version__)
+'@
+    $ErrorActionPreference = 'Continue'
+    # Retries because Windows can briefly expose a partially installed package.
+    for ($attempt = 1; $attempt -le 5; $attempt++) {
+        $ProbeOutput.Value = (& $VenvPython -s -c $probeScript 2>&1 | Out-String).Trim()
+        if ($LASTEXITCODE -eq 0) { return $true }
+        if ($attempt -lt 5) { Start-Sleep -Seconds 5 }
+    }
+    return $false
+}
+
 function Install-BackendDependencies {
     param(
         [ValidateSet('Standard', 'Development', 'Desktop')]
@@ -693,30 +710,10 @@ function Install-BackendDependencies {
         if (-not (Test-Path -LiteralPath $VenvPython)) {
             throw 'The desktop Python environment was not created by dependency synchronization.'
         }
-        # Probe the locked toolchain before reinstalling it. Replacing a healthy
-        # PyInstaller installation immediately before import can expose a
-        # transient partially-installed state on Windows.
-        $pyInstallerProbeScript = @'
-import PyInstaller
-import win32ctypes
-import win32ctypes.pywin32
-print(PyInstaller.__version__)
-'@
-        $pyInstallerProbe = $null
-        $pyInstallerReady = $false
-        $probeErrorActionPreference = $ErrorActionPreference
-        try {
-            $ErrorActionPreference = 'Continue'
-            for ($probeAttempt = 1; $probeAttempt -le 5 -and -not $pyInstallerReady; $probeAttempt++) {
-                $pyInstallerProbe = (& $VenvPython -s -c $pyInstallerProbeScript 2>&1 | Out-String).Trim()
-                $pyInstallerReady = $LASTEXITCODE -eq 0
-                if (-not $pyInstallerReady -and $probeAttempt -lt 5) { Start-Sleep -Seconds 5 }
-            }
-        }
-        finally {
-            $ErrorActionPreference = $probeErrorActionPreference
-        }
-        if (-not $pyInstallerReady) {
+        # Probe the locked toolchain first: replacing a healthy PyInstaller can leave it
+        # transiently partially installed.
+        $probeOutput = $null
+        if (-not (Test-PyInstallerImportable -ProbeOutput ([ref]$probeOutput))) {
             Write-Info 'Reconciling the pinned PyInstaller toolchain directly in the project environment'
             Invoke-Checked -FilePath $UvExe -ArgumentList @(
                 'pip', 'install', '--python', $VenvPython, '--reinstall', '--no-cache',
@@ -728,26 +725,11 @@ print(PyInstaller.__version__)
                 'pywin32-ctypes==0.2.3',
                 'setuptools==82.0.1'
             ) -WorkingDirectory $ServerDir
-            $pyInstallerProbe = $null
-            $pyInstallerReady = $false
-            $probeErrorActionPreference = $ErrorActionPreference
-            try {
-                $ErrorActionPreference = 'Continue'
-                for ($probeAttempt = 1; $probeAttempt -le 5 -and -not $pyInstallerReady; $probeAttempt++) {
-                    $pyInstallerProbe = (& $VenvPython -s -c $pyInstallerProbeScript 2>&1 | Out-String).Trim()
-                    $pyInstallerReady = $LASTEXITCODE -eq 0
-                    if (-not $pyInstallerReady -and $probeAttempt -lt 5) { Start-Sleep -Seconds 5 }
-                }
+            if (-not (Test-PyInstallerImportable -ProbeOutput ([ref]$probeOutput))) {
+                throw "The locked desktop Python environment is missing an importable PyInstaller after dependency synchronization: $probeOutput"
             }
-            finally {
-                $ErrorActionPreference = $probeErrorActionPreference
-            }
-        }
-        if (-not $pyInstallerReady) {
-            throw "The locked desktop Python environment is missing an importable PyInstaller after dependency synchronization: $pyInstallerProbe"
         }
     }
-
 }
 
 function Get-StudioDependencyFingerprint {
@@ -898,7 +880,6 @@ function Resolve-StudioProfile {
 function Install-StudioBackendDependencies {
     param([ValidateSet('Standard', 'Cuda')][string]$Profile)
 
-    Initialize-Environment
     $fingerprint = Get-StudioDependencyFingerprint -Profile $Profile
     $state = Read-StudioInstallState
     $environmentExists = Test-Path -LiteralPath $StudioVenvDir -PathType Container
@@ -960,15 +941,14 @@ function Install-StudioBackendDependencies {
 function Install-Dependencies {
     param(
         [switch]$BuildFrontend,
-        [switch]$Locked,
         [ValidateSet('Standard', 'Development', 'Desktop')]
         [string]$InstallationType = 'Standard'
     )
 
     Install-BackendDependencies -InstallationType $InstallationType
-    Install-FrontendDependencies -Locked:$Locked
+    Install-FrontendDependencies
     if ($InstallationType -eq 'Desktop') {
-        Install-DesktopDependencies -Locked:$Locked
+        Install-DesktopDependencies
     }
 
     if ($BuildFrontend) {
@@ -977,7 +957,6 @@ function Install-Dependencies {
 }
 
 function Install-FrontendDependencies {
-    param([switch]$Locked)
     Write-Step 'Installing frontend dependencies'
     if (-not (Test-Path -LiteralPath (Join-Path $ClientDir 'package-lock.json'))) {
         throw "Locked frontend installation requires $ClientDir\package-lock.json."
@@ -996,7 +975,6 @@ function Get-FrontendDependencyStampPath {
 }
 
 function Install-DesktopDependencies {
-    param([switch]$Locked)
     Write-Step 'Installing desktop dependencies'
     if (-not (Test-Path -LiteralPath (Join-Path $DesktopDir 'package-lock.json'))) {
         throw "Locked desktop installation requires $DesktopDir\package-lock.json."
@@ -1263,11 +1241,7 @@ function Get-FrontendBuildStatus {
     return [pscustomobject]@{
         IsCurrent = $isCurrent
         Reason = $reason
-        OutputPath = $frontendOutput
-        StatePath = $statePath
         BuildFingerprint = $buildFingerprint
-        DependencyFingerprint = $dependencyFingerprint
-        State = $state
     }
 }
 
@@ -1292,27 +1266,26 @@ function Get-FrontendBuildReasonDescription {
 
 function Ensure-FrontendBuild {
     param(
-        [psobject]$Status,
+        [Parameter(Mandatory = $true)][psobject]$Status,
         [string]$Project = 'client-angular'
     )
 
-    $status = if ($null -eq $Status) { Get-FrontendBuildStatus -Project $Project } else { $Status }
-    if ($status.IsCurrent) {
+    if ($Status.IsCurrent) {
         Write-Ok 'Frontend production bundle is current; skipped Angular build.'
         return
     }
 
-    Write-Info "Frontend production bundle needs a rebuild because $(Get-FrontendBuildReasonDescription -Reason $status.Reason)."
+    Write-Info "Frontend production bundle needs a rebuild because $(Get-FrontendBuildReasonDescription -Reason $Status.Reason)."
     # A stale or missing bundle must be recoverable after runtimes/ is cleared.
     # Restore the pinned Node.js toolchain before invoking npm or Angular.
     if (-not (Test-PortableNodeRuntimeReady)) {
         Ensure-PortableNodeRuntime
     }
     if (-not (Test-FrontendDependenciesReady)) {
-        Install-FrontendDependencies -Locked
+        Install-FrontendDependencies
     }
     # Invoke-FrontendBuild verifies the output and refuses to record a build whose inputs changed meanwhile.
-    Invoke-FrontendBuild -Project $Project -InputFingerprint $status.BuildFingerprint
+    Invoke-FrontendBuild -Project $Project -InputFingerprint $Status.BuildFingerprint
 }
 
 function Test-FrontendDependenciesReady {
@@ -1479,11 +1452,10 @@ function Format-PortConflict {
 
 function Wait-ForConfiguredPortsAvailable {
     param(
-        [Parameter(Mandatory = $true)][int[]]$Ports,
-        [int]$Attempts = 40
+        [Parameter(Mandatory = $true)][int[]]$Ports
     )
 
-    for ($attempt = 0; $attempt -lt $Attempts; $attempt++) {
+    for ($attempt = 0; $attempt -lt 40; $attempt++) {
         $conflicts = @(Get-PortConflicts -Ports $Ports)
         if ($conflicts.Count -eq 0) { return @() }
         Start-Sleep -Milliseconds 250
@@ -1922,8 +1894,7 @@ function Invoke-RebuildFrontend {
 }
 
 function Get-DesktopVariants {
-    param([string]$Runtime = $DesktopRuntime)
-    switch ($Runtime) {
+    switch ($DesktopRuntime) {
         'Cpu' { @('cpu') }
         'Cuda' { @('cuda') }
         default { @('cpu', 'cuda') }
@@ -1933,7 +1904,6 @@ function Get-DesktopVariants {
 function Get-DesktopVersionMetadata {
     $clientVersion = ([string]((Get-Content -LiteralPath (Join-Path $ClientDir 'package.json') -Raw | ConvertFrom-Json).version)).Trim()
     $serverVersion = (Select-String -LiteralPath (Join-Path $ServerDir 'pyproject.toml') -Pattern '^version\s*=\s*"([^"]+)"' | Select-Object -First 1).Matches.Groups[1].Value
-    $backendVersion = $serverVersion
     $cargoVersion = (Select-String -LiteralPath (Join-Path $DesktopTauriDir 'Cargo.toml') -Pattern '^version\s*=\s*"([^"]+)"' | Select-Object -First 1).Matches.Groups[1].Value
     $tauriVersions = @()
     foreach ($config in @('tauri.cpu.conf.json', 'tauri.cuda.conf.json')) {
@@ -1943,7 +1913,6 @@ function Get-DesktopVersionMetadata {
     [pscustomobject]@{
         Client = $clientVersion
         Server = $serverVersion
-        Backend = $backendVersion
         Cargo = $cargoVersion
         Tauri = ($tauriVersions -join ',')
     }
@@ -1952,7 +1921,7 @@ function Get-DesktopVersionMetadata {
 function Assert-DesktopVersion {
     param([Parameter(Mandatory = $true)][string]$ExpectedVersion)
     $metadata = Get-DesktopVersionMetadata
-    $values = @($metadata.Client, $metadata.Server, $metadata.Backend, $metadata.Cargo) + @($metadata.Tauri -split ',')
+    $values = @($metadata.Client, $metadata.Server, $metadata.Cargo) + @($metadata.Tauri -split ',')
     if (($values | Where-Object { $_ -ne $ExpectedVersion }).Count -gt 0) {
         throw "Desktop version drift detected. Expected $ExpectedVersion; metadata: $($metadata | ConvertTo-Json -Compress)"
     }
@@ -1984,14 +1953,6 @@ function Get-DesktopConfigPath {
     $configPath = Join-Path $DesktopBuildDir "tauri-$Variant-$ReleaseVersion.json"
     New-Item -ItemType Directory -Path $DesktopBuildDir -Force | Out-Null
     $config = Get-Content -LiteralPath $sourcePath -Raw | ConvertFrom-Json
-    $capabilityPath = Join-Path $DesktopTauriDir 'capabilities\default.json'
-    $capability = Get-Content -LiteralPath $capabilityPath -Raw | ConvertFrom-Json
-    if ($config.app.security.PSObject.Properties.Name -contains 'capabilities') {
-        $config.app.security.capabilities = @($capability)
-    }
-    else {
-        $config.app.security | Add-Member -MemberType NoteProperty -Name capabilities -Value @($capability)
-    }
     $config.version = $ReleaseVersion
     if ($Development) {
         $config.build.devUrl = Get-LocalServiceUrl `
@@ -2009,11 +1970,7 @@ function Get-DesktopConfigPath {
 }
 
 function Invoke-DesktopFrontendBuild {
-    param([switch]$Strict)
-    if ($Strict) {
-        Install-FrontendDependencies -Locked
-    }
-    elseif (-not (Test-FrontendDependenciesReady)) {
+    if (-not (Test-FrontendDependenciesReady)) {
         Ensure-PortableNodeRuntime
         foreach ($line in @(Install-FrontendDependencies)) { Write-Host $line }
     }
@@ -2035,7 +1992,6 @@ function Invoke-DesktopFrontendBuild {
 function Invoke-DesktopBackendFreeze {
     param(
         [Parameter(Mandatory = $true)][string]$Variant,
-        [Parameter(Mandatory = $true)][string]$SourceCommit,
         [Parameter(Mandatory = $true)][string]$FrontendDist
     )
     $stagingRoot = Join-Path $DesktopBuildDir "runtime-staging\$Variant"
@@ -2163,7 +2119,7 @@ function Invoke-DesktopVariantBuild {
         [ValidateSet('Portable', 'Msi', 'All')][string]$Target = $DesktopTarget,
         [string]$ReleaseVersion = $Version
     )
-    $stagingRoot = Invoke-DesktopBackendFreeze -Variant $Variant -SourceCommit $SourceCommit -FrontendDist $FrontendDist
+    $stagingRoot = Invoke-DesktopBackendFreeze -Variant $Variant -FrontendDist $FrontendDist
         $archivePath = Join-Path $DesktopTauriDir 'generated\runtime.zip'
         $auditPath = Join-Path $RepoRoot "runtimes\cache\desktop-validation\runtime-$Variant-$ReleaseVersion.json"
         $artifactPrefix = Join-Path $DesktopReleaseDir "XREPORT-v$ReleaseVersion-windows-x64-$Variant"
@@ -2298,7 +2254,7 @@ function Invoke-BuildDesktopRelease {
         }
         try {
             Ensure-PortableRuntimes -IncludeRust
-            Install-Dependencies -Locked -InstallationType 'Desktop'
+            Install-Dependencies -InstallationType 'Desktop'
             $frontendDist = Invoke-DesktopFrontendBuild
             foreach ($variant in @($selectedVariants)) {
                 Invoke-DesktopVariantBuild -Variant $variant -SourceCommit $sourceState.Commit -DirtyTree $sourceState.Dirty -FrontendDist $frontendDist -Target $Target -ReleaseVersion $ReleaseVersion
@@ -2365,17 +2321,7 @@ function Read-DesktopArtifactSelection {
         [Parameter(Mandatory = $true)][ValidateSet('Create', 'Remove')][string]$Operation,
         [string]$ReleaseVersion = $Version
     )
-    $definitions = if ($Operation -eq 'Create') {
-        @(Get-DesktopArtifactDefinitions -ReleaseVersion $ReleaseVersion)
-    }
-    else {
-        @(
-            [pscustomobject]@{ Key = 'CpuPortable'; Label = 'CPU portable executable' }
-            [pscustomobject]@{ Key = 'CpuMsi'; Label = 'CPU MSI installer' }
-            [pscustomobject]@{ Key = 'CudaPortable'; Label = 'CUDA portable executable' }
-            [pscustomobject]@{ Key = 'CudaMsi'; Label = 'CUDA MSI installer' }
-        )
-    }
+    $definitions = @(Get-DesktopArtifactDefinitions -ReleaseVersion $ReleaseVersion)
     while ($true) {
         Clear-LauncherProgress
         if ($script:LauncherInteractive) { try { Clear-Host } catch { } }
@@ -2573,7 +2519,6 @@ function Invoke-LaunchDesktopDev {
     $settings = Import-XReportEnvironment
     Resolve-LaunchPortConflicts -Settings $settings -IncludeUiPort
     Ensure-PortableRuntimes
-    Initialize-Environment
     if (-not (Test-BackendDependenciesReady)) {
         Install-BackendDependencies -InstallationType 'Standard'
     }
@@ -2664,24 +2609,10 @@ function Invoke-LaunchDesktopDev {
 
 function Get-DesktopGeneratedStateTargets {
     $generatedConfigs = @(Get-ChildItem -LiteralPath $DesktopBuildDir -File -Filter 'tauri-*.json' -ErrorAction SilentlyContinue | ForEach-Object { $_.FullName })
-    $targets = @(
-        (Join-Path $DesktopDir 'node_modules'),
-        (Join-Path $DesktopBuildDir '__pycache__'),
-        (Join-Path $DesktopBuildDir 'runtime-staging'),
-        (Join-Path $DesktopBuildDir 'pyinstaller'),
-        (Join-Path $DesktopBuildDir 'cpu-overlay'),
-        (Join-Path $DesktopBuildDir 'cargo-target'),
-        $DesktopTargetDir,
-        # This ignored tree contains obsolete nested build output from early desktop builds.
-        (Join-Path $DesktopTauriDir 'app'),
-        (Join-Path $DesktopTauriDir 'gen'),
-        (Join-Path $DesktopTauriDir 'ui')
-    ) + $generatedConfigs
+    $targets = @(Join-Path $DesktopDir 'node_modules') + @(Get-XReportDesktopBuildStatePaths -RepoRoot $RepoRoot) + $generatedConfigs
     foreach ($target in $targets) {
         [pscustomobject]@{ Path = $target; Label = 'Generated desktop build state'; KeepRoot = $false; PreserveNames = @() }
     }
-    $generatedDir = Join-Path $DesktopTauriDir 'generated'
-    [pscustomobject]@{ Path = $generatedDir; Label = 'Generated Tauri runtime state'; KeepRoot = $false; PreserveNames = @() }
 }
 
 function Invoke-RemoveAllDesktopReleaseArtifacts {
@@ -2731,7 +2662,6 @@ function Read-InstallationType {
 
 function Invoke-InitializeDatabase {
     Ensure-PortableRuntimes
-    Initialize-Environment
     if (-not (Test-Path -LiteralPath $InitDatabaseScript)) { throw "Missing database script: $InitDatabaseScript" }
     $appProfile = if ($App -eq 'Studio') { 'studio' } else { 'xreport' }
     $previousPythonPath = $env:PYTHONPATH
@@ -2977,34 +2907,19 @@ function Remove-LauncherPath {
         [switch]$KeepRoot,
         [string[]]$PreserveNames = @('.gitkeep'),
         [switch]$Strict,
-        [switch]$WhatIf,
         [string]$Activity = 'XREPORT: remove files'
     )
 
     $spec = [pscustomobject]@{ Path = $Path; Label = $Activity; KeepRoot = [bool]$KeepRoot; PreserveNames = @($PreserveNames) }
     $plan = New-XReportCleanupPlan -Targets @($spec) -AllowedRoots @(Get-CleanupAllowedRoots)
-    $result = Invoke-XReportCleanupPlan -Plan $plan -DryRun:$WhatIf -Verbose:($VerbosePreference -eq 'Continue')
-    $enumerationErrors = @($result.Errors | Where-Object { $_.Kind -eq 'Enumeration' } | ForEach-Object { "$($_.Path) ($($_.Message))" })
+    $result = Invoke-XReportCleanupPlan -Plan $plan -Verbose:($VerbosePreference -eq 'Continue')
     $strictIssueCount = $result.FailedCount + $result.SkippedCount - $result.MissingTargetCount
     if ($Strict -and $strictIssueCount -gt 0) {
         throw "Removal of '$Path' was incomplete: $strictIssueCount path(s) failed or were protected."
     }
     return [pscustomobject]@{
-        Target = [IO.Path]::GetFullPath($Path)
-        Path = [IO.Path]::GetFullPath($Path)
-        Planned = $result.PlannedCount
-        PlannedCount = $result.PlannedCount
-        Removed = $result.CleanedCount
-        RemovedCount = $result.CleanedCount
-        Preserved = $result.PreservedCount
-        PreservedCount = $result.PreservedCount
-        Skipped = $result.SkippedCount
-        SkippedCount = $result.SkippedCount
-        Failed = $result.FailedCount
         FailedCount = $result.FailedCount
-        EnumerationErrors = $enumerationErrors
-        EnumerationErrorCount = $enumerationErrors.Count
-        WhatIf = [bool]$WhatIf
+        SkippedCount = $result.SkippedCount
     }
 }
 function Clear-ApplicationCache {

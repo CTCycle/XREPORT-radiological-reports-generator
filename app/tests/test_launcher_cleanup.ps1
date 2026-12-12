@@ -83,7 +83,7 @@ try {
     $targets = @(Get-XReportCacheTargets -RepoRoot $repoRoot -LocalAppData $localAppData -ResourceRoots @($resourceRoot))
     $targetPaths = @($targets | ForEach-Object { [IO.Path]::GetFullPath($_.Path) })
     foreach ($path in $expectedCaches + $temporaryFiles) {
-        $expectedFile = if ((Get-Item -LiteralPath $path -Force).PSIsContainer) { [IO.Path]::GetFullPath($path) } else { [IO.Path]::GetFullPath($path) }
+        $expectedFile = [IO.Path]::GetFullPath($path)
         Assert-True ($targetPaths -contains $expectedFile -or @($targetPaths | Where-Object { $expectedFile.StartsWith($_.TrimEnd('\') + '\', [StringComparison]::OrdinalIgnoreCase) }).Count -gt 0) "Cache target was not discovered: $expectedFile"
     }
     Assert-True (-not ($targetPaths | Where-Object { $_ -match '\\logs(?:\\|$)' }).Count) 'Cache cleanup must not target logs.'
