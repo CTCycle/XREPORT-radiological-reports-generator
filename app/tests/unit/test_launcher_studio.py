@@ -305,9 +305,11 @@ def test_studio_runtime_probe_survives_windows_powershell_argument_passing() -> 
         "import keras"
     )
     assert "[ref]$ProbeOutput" in probe
-    assert "$ProbeOutput.Value = $probeOutput" in probe
+    assert "$ProbeOutput.Value = $probeText" in probe
+    # PowerShell names ignore case: a local $probeOutput would overwrite the ref.
+    assert not re.search(r"\$probeOutput\s*=", probe, re.IGNORECASE)
     assert "$ErrorActionPreference = 'Continue'" in probe
-    assert "Write-Warn" in probe and "$probeOutput" in probe
+    assert "Write-Warn" in probe and "$probeText" in probe
     install = _function_body("Install-StudioBackendDependencies")
     assert "ModuleNotFoundError: No module named .keras\\." in install
     assert install.index("$runtimeProbeOutput -notmatch") < install.index(

@@ -811,23 +811,23 @@ print(json.dumps({'torch': torch.__version__, 'torchvision': torchvision.__versi
     $probeErrorActionPreference = $ErrorActionPreference
     try {
         $ErrorActionPreference = 'Continue'
-        $probeOutput = (& $StudioVenvPython -s -c $probeScript 2>&1 | ForEach-Object { [string]$_ } | Out-String).Trim()
+        $probeText = (& $StudioVenvPython -s -c $probeScript 2>&1 | ForEach-Object { [string]$_ } | Out-String).Trim()
         $probeExitCode = $LASTEXITCODE
-        if ($PSBoundParameters.ContainsKey('ProbeOutput')) { $ProbeOutput.Value = $probeOutput }
+        if ($PSBoundParameters.ContainsKey('ProbeOutput')) { $ProbeOutput.Value = $probeText }
     }
     finally {
         $ErrorActionPreference = $probeErrorActionPreference
     }
     if ($probeExitCode -ne 0) {
-        Write-Warn "XREPORT Studio $Profile runtime probe failed with exit code ${probeExitCode}:`n$probeOutput"
+        Write-Warn "XREPORT Studio $Profile runtime probe failed with exit code ${probeExitCode}:`n$probeText"
         return $false
     }
     try {
-        $probeLine = @($probeOutput -split "`r?`n" | Where-Object { -not [string]::IsNullOrWhiteSpace($_) })[-1]
+        $probeLine = @($probeText -split "`r?`n" | Where-Object { -not [string]::IsNullOrWhiteSpace($_) })[-1]
         $probe = $probeLine | ConvertFrom-Json
     }
     catch {
-        Write-Warn "XREPORT Studio $Profile runtime probe returned unreadable output:`n$probeOutput"
+        Write-Warn "XREPORT Studio $Profile runtime probe returned unreadable output:`n$probeText"
         return $false
     }
 
