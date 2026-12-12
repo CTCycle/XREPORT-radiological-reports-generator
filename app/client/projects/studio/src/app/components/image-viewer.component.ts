@@ -1,4 +1,3 @@
-import { CommonModule } from '@angular/common';
 import { Component, EventEmitter, HostListener, Input, OnChanges, Output, SimpleChanges, computed, inject, signal } from '@angular/core';
 import { NgIcon, provideIcons } from '@ng-icons/core';
 import { lucideAlertCircle, lucideChevronLeft, lucideChevronRight, lucideLoaderCircle, lucideX } from '@ng-icons/lucide';
@@ -9,7 +8,7 @@ import { ModalFocusDirective } from '@xreport/shared/app/components/modal-focus.
 @Component({
   standalone: true,
   selector: 'app-image-viewer',
-  imports: [CommonModule, NgIcon, ModalFocusDirective],
+  imports: [NgIcon, ModalFocusDirective],
   providers: [provideIcons({ lucideAlertCircle, lucideChevronLeft, lucideChevronRight, lucideLoaderCircle, lucideX })],
   template: `
     @if (open && datasetName) {

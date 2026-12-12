@@ -2,7 +2,6 @@ import type {
   AggregateStatistic as ApiAggregateStatistic,
   CheckpointEvaluationReportResponse as ApiCheckpointEvaluationReport,
   CheckpointEvaluationRequest as ApiCheckpointEvaluationRequest,
-  CheckpointEvaluationResults as ApiCheckpointEvaluationResults,
   HistogramModel as ApiHistogramModel,
   RecordStatisticsResponse as ApiRecordStatisticsResponse,
   ValidationReportResponse as ApiValidationReportResponse,
@@ -31,5 +30,4 @@ export interface RecordStatisticsQuery {
 }
 
 export type CheckpointEvaluationRequest = ApiCheckpointEvaluationRequest;
-export type CheckpointEvaluationResults = ApiCheckpointEvaluationResults;
 export type CheckpointEvaluationReport = ApiCheckpointEvaluationReport;

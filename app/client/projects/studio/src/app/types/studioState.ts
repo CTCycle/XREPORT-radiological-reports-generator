@@ -17,11 +17,6 @@ export interface DatasetProcessingConfig {
     validationSize: number;
     maxReportSize: number;
     tokenizer: string;
-    // Evaluation settings (separate from processing)
-    evalSampleSize: number;
-    imgStats: boolean;
-    textStats: boolean;
-    pixDist: boolean;
 }
 
 export interface DatasetPageState {
@@ -41,9 +36,6 @@ export interface DatasetPageState {
     dbStatus: DatasetStatusResponse | null;
     datasetNames: DatasetNamesResponse | null;
     selectedDatasets: string[];
-    // Validation state
-    isValidating: boolean;
-    validationError: string | null;
 }
 
 // ============================================================================
@@ -101,9 +93,5 @@ export interface TrainingDashboardState {
 
 export interface TrainingPageState {
     config: TrainingConfig;
-    newSessionExpanded: boolean;
-    resumeSessionExpanded: boolean;
-    selectedCheckpoint: string;
-    additionalEpochs: number;
     dashboardState: TrainingDashboardState;
 }

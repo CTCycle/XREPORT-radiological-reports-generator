@@ -1,4 +1,3 @@
-import { CommonModule } from '@angular/common';
 import { Component, EventEmitter, Input, Output } from '@angular/core';
 import { NgIcon, provideIcons } from '@ng-icons/core';
 import { lucideBarChart2, lucideCalendar, lucideListChecks, lucideLoaderCircle, lucideX } from '@ng-icons/lucide';
@@ -8,7 +7,7 @@ import { ModalFocusDirective } from '@xreport/shared/app/components/modal-focus.
 @Component({
   standalone: true,
   selector: 'app-checkpoint-evaluation-report-modal',
-  imports: [CommonModule, NgIcon, ModalFocusDirective],
+  imports: [NgIcon, ModalFocusDirective],
   providers: [provideIcons({ lucideBarChart2, lucideCalendar, lucideListChecks, lucideLoaderCircle, lucideX })],
   template: `
     @if (open) {

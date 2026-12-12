@@ -1,7 +1,5 @@
 import type {
-  ArchitectureCompatibility as ApiArchitectureCompatibility,
   ArchitectureGraph as ApiArchitectureGraph,
-  ArchitectureIssue as ApiArchitectureIssue,
   ArchitectureNode as ApiArchitectureNode,
   ArchitecturePreset as ApiArchitecturePreset,
   ArchitecturePresetRequest as ApiArchitecturePresetRequest,
@@ -16,9 +14,7 @@ import type {
 } from '@xreport/shared/app/types/generated/studio/types.gen';
 
 export type ModelArchitecture = Required<ApiModelArchitecture>;
-export type ArchitectureCompatibility = ApiArchitectureCompatibility;
 export type ArchitectureGraph = ApiArchitectureGraph;
-export type ArchitectureIssue = ApiArchitectureIssue;
 export type ArchitectureNode = ApiArchitectureNode;
 export type ArchitecturePreset = ApiArchitecturePreset;
 export type ArchitecturePresetRequest = ApiArchitecturePresetRequest;

@@ -1,4 +1,3 @@
-import { CommonModule } from '@angular/common';
 import { Component, EventEmitter, Input, Output, Type, ViewContainerRef, ViewChild, AfterViewInit, inject, signal, InjectionToken } from '@angular/core';
 import { Router } from '@angular/router';
 import { NgIcon, provideIcons } from '@ng-icons/core';
@@ -26,7 +25,7 @@ export const TIPS_JOURNEY = new InjectionToken<Type<TipsJourneyComponent>>('TIPS
 @Component({
   standalone: true,
   selector: 'app-tips-and-tricks',
-  imports: [CommonModule, NgIcon, ModalFocusDirective],
+  imports: [NgIcon, ModalFocusDirective],
   providers: [provideIcons({ lucideAlertTriangle, lucideBarChart2, lucideBrainCircuit, lucideFileSearch, lucideX })],
   template: `
     @if (open) {

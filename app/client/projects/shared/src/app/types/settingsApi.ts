@@ -1,10 +1,8 @@
 import type {
   ApplicationSettingsPatch as ApiApplicationSettingsPatch,
   ApplicationSettingsResponse as ApiApplicationSettingsResponse,
-  RuntimeApplicationSettings as ApiRuntimeApplicationSettings,
 } from './generated/xreport/types.gen';
 
-export type RuntimeApplicationSettings = ApiRuntimeApplicationSettings;
 export type ApplicationSettingsResponse = ApiApplicationSettingsResponse;
 export type ApplicationSettingsPatch = ApiApplicationSettingsPatch;
 

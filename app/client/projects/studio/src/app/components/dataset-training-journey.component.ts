@@ -1,4 +1,3 @@
-import { CommonModule } from '@angular/common';
 import { Component, EventEmitter, Output, inject, signal, computed } from '@angular/core';
 import { NgIcon, provideIcons } from '@ng-icons/core';
 import {
@@ -33,9 +32,7 @@ interface JourneyStatus {
   unknown: boolean;
   error: string | null;
   sourceAvailable: boolean;
-  sourceCount: number;
   processedAvailable: boolean;
-  processedCount: number;
   checkpointCount: number;
   trainingActive: boolean;
   currentEpoch: number;
@@ -50,9 +47,7 @@ const initialStatus: JourneyStatus = {
   unknown: false,
   error: null,
   sourceAvailable: false,
-  sourceCount: 0,
   processedAvailable: false,
-  processedCount: 0,
   checkpointCount: 0,
   trainingActive: false,
   currentEpoch: 0,
@@ -61,7 +56,7 @@ const initialStatus: JourneyStatus = {
 @Component({
   standalone: true,
   selector: 'app-dataset-training-journey',
-  imports: [CommonModule, NgIcon],
+  imports: [NgIcon],
   providers: [provideIcons({ lucideArrowRight, lucideCheckCircle, lucideChevronDown, lucideDatabase, lucideLoaderCircle, lucidePlay, lucideRefreshCw, lucideRotateCcw, lucideSliders, lucideUpload })],
   template: `
     <section class="guidance-workflow-journey" aria-labelledby="dataset-training-journey-title">
@@ -105,8 +100,8 @@ const initialStatus: JourneyStatus = {
               <div class="guidance-journey-step-content" [id]="'journey-step-content-' + step.id">
                 <p class="guidance-journey-summary">{{ step.detail }}</p>
                 <div class="guidance-journey-actions">
-                  <button type="button" class="guidance-button guidance-button-primary" (click)="requestRoute(step, index)" [disabled]="isRouteLocked(step, index)">
-                    <ng-icon [name]="isRouteLocked(step, index) ? 'lucideLoaderCircle' : 'lucideArrowRight'" [class.spin]="isRouteLocked(step, index) && status().loading" aria-hidden="true" />
+                  <button type="button" class="guidance-button guidance-button-primary" (click)="requestRoute(step, index)" [disabled]="isRouteLocked(index)">
+                    <ng-icon [name]="isRouteLocked(index) ? 'lucideLoaderCircle' : 'lucideArrowRight'" [class.spin]="isRouteLocked(index) && status().loading" aria-hidden="true" />
                     {{ actionLabel(step, index) }}
                   </button>
                   @if (index === 4 && !status().checkpointCount) {
@@ -189,9 +184,7 @@ export class DatasetTrainingJourneyComponent {
       unknown: errors.length > 0,
       error: errors[0] ?? null,
       sourceAvailable: Boolean(datasetStatus.result?.has_data || sourceCount > 0),
-      sourceCount: sourceCount || (datasetStatus.result?.has_data ? 1 : 0),
       processedAvailable: processedCount > 0,
-      processedCount,
       checkpointCount,
       trainingActive: Boolean(training),
       currentEpoch: typeof trainingResult?.['current_epoch'] === 'number' ? trainingResult['current_epoch'] : 0,
@@ -205,7 +198,7 @@ export class DatasetTrainingJourneyComponent {
   }
 
   requestRoute(step: JourneyStep, index: number): void {
-    if (this.isRouteLocked(step, index)) return;
+    if (this.isRouteLocked(index)) return;
     this.routeRequested.emit(step.route);
   }
 
@@ -217,13 +210,13 @@ export class DatasetTrainingJourneyComponent {
   }
 
   actionLabel(step: JourneyStep, index: number): string {
-    if (this.isRouteLocked(step, index)) {
+    if (this.isRouteLocked(index)) {
       return index === 4 ? 'Waiting for checkpoint' : 'Complete previous step';
     }
     return step.routeLabel;
   }
 
-  isRouteLocked(_step: JourneyStep, index: number): boolean {
+  isRouteLocked(index: number): boolean {
     const step = this.visibleSteps()[index];
     return step.status === 'upcoming';
   }

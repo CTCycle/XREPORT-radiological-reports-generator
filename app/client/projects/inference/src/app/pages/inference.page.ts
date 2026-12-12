@@ -368,7 +368,6 @@ export class InferencePage implements AfterViewInit {
   pretty(value: string | null | undefined) { const text = value?.replaceAll('_', ' '); return text ? text.charAt(0).toUpperCase() + text.slice(1) : 'Not specified'; }
   installationLabel(model: ModelAvailability) { const state = this.pretty(model.installation_state); const integrity = model.integrity_status; return integrity && integrity !== 'unknown' ? `${state} · ${this.pretty(integrity)}` : state; }
   modelRevision(model: ModelAvailability) { return model.active_revision || model.model_revision || 'Not configured'; }
-  sectionLabel(section: OutputSection) { return SECTION_LABELS[section]; }
   outputLabels(sections: OutputSection[]) { return sections.map((section) => SECTION_LABELS[section]).join(', ') || 'Not declared'; }
   capabilities(model: ModelAvailability) { return [model.capabilities.clinical_context && 'Clinical context', model.capabilities.multiple_current_views && 'Multiple views', model.capabilities.findings && 'Findings', model.capabilities.impression && 'Impression', model.capabilities.grounding && 'Grounding'].filter((value): value is string => Boolean(value)); }
 }

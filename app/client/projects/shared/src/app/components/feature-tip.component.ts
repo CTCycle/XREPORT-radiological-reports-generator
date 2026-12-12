@@ -39,7 +39,6 @@ export class FeatureTipComponent implements AfterViewInit {
   @Input() actionLabel = 'Show me';
   @Input() showAction = false;
   @Output() readonly action = new EventEmitter<void>();
-  @Output() readonly dismissed = new EventEmitter<void>();
   private readonly hidden = signal(false);
 
   visible(): boolean {
@@ -53,7 +52,6 @@ export class FeatureTipComponent implements AfterViewInit {
   dismiss(): void {
     this.hidden.set(true);
     this.guidance.dismiss(this.guidanceId, this.version);
-    this.dismissed.emit();
   }
 
   invokeAction(): void {

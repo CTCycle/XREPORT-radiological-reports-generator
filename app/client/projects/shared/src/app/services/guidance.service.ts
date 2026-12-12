@@ -108,10 +108,6 @@ export class GuidanceService {
     return GUIDANCE_TOURS[id] ?? null;
   }
 
-  getEntry(id: string): GuidanceEntry | null {
-    return this.entries[id] ?? null;
-  }
-
   shouldShow(id: string, version: number): boolean {
     const entry = this.entries[id];
     return !entry || entry.version !== version;

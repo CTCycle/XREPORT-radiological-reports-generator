@@ -31,7 +31,6 @@ export class ThemeService {
   private persistedPreference: ThemePreference = DEFAULT_THEME_PREFERENCE;
 
   readonly preference = signal<ThemePreference>(DEFAULT_THEME_PREFERENCE);
-  readonly persistenceError = signal<string | null>(null);
   readonly databaseSwitching = signal(false);
   readonly resolvedTheme = computed<ResolvedTheme>(() => {
     const preference = this.preference();
@@ -39,8 +38,6 @@ export class ThemeService {
   });
 
   constructor() {
-    this.persistedPreference = DEFAULT_THEME_PREFERENCE;
-    this.preference.set(this.persistedPreference);
     this.initializeSystemPreference();
     this.applyResolvedTheme(this.resolvedTheme());
   }
@@ -49,7 +46,6 @@ export class ThemeService {
     if (!isThemePreference(preference) || this.databaseSwitching()) return Promise.resolve();
     const revision = ++this.preferenceRevision;
     this.applyPreference(preference);
-    this.persistenceError.set(null);
     const pending = this.persistenceQueue.then(async () => {
       if (revision !== this.preferenceRevision) return;
       const response = await this.settingsApi.updateSettings({ theme_preference: preference });
@@ -60,7 +56,6 @@ export class ThemeService {
         return;
       }
       this.persistedPreference = response.result.values.theme_preference ?? DEFAULT_THEME_PREFERENCE;
-      this.persistenceError.set(null);
       this.applyPreference(this.persistedPreference);
     });
     this.persistenceQueue = pending.catch(() => undefined);
@@ -75,12 +70,8 @@ export class ThemeService {
     const revision = ++this.preferenceRevision;
     const response = await this.settingsApi.getSettings();
     if (revision !== this.preferenceRevision) return;
-    if (!response.result) {
-      this.persistenceError.set(response.error ?? 'Unable to load the saved theme preference.');
-      return;
-    }
+    if (!response.result) return;
 
-    this.persistenceError.set(null);
     this.applyDatabasePreference(response.result.values.theme_preference);
   }
 
@@ -88,7 +79,6 @@ export class ThemeService {
     if (preference !== null && !isThemePreference(preference)) return;
     this.preferenceRevision += 1;
     this.persistedPreference = preference ?? DEFAULT_THEME_PREFERENCE;
-    this.persistenceError.set(null);
     this.applyPreference(this.persistedPreference);
   }
 
@@ -101,7 +91,6 @@ export class ThemeService {
   }
 
   private reportSaveFailure(message: string): void {
-    this.persistenceError.set(message);
     this.notifications.notify({ type: 'warning', message });
   }
 

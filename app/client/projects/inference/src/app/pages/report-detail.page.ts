@@ -1,4 +1,3 @@
-import { CommonModule } from '@angular/common';
 import { Component, DestroyRef, HostListener, computed, inject, signal } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { ActivatedRoute, Router, RouterLink } from '@angular/router';
@@ -21,7 +20,7 @@ interface OriginalPart { label: string; segments: OriginalSegment[]; }
 @Component({
   standalone: true,
   selector: 'app-report-detail-page',
-  imports: [CommonModule, RouterLink, GenerationMetadataComponent, ReportDraftEditorComponent],
+  imports: [RouterLink, GenerationMetadataComponent, ReportDraftEditorComponent],
   template: `
     <main class="report-detail-page page-container" aria-labelledby="report-detail-title">
       <a class="back-link" routerLink="/reports">← Back to Reports</a>

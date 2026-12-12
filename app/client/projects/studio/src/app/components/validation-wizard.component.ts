@@ -1,4 +1,3 @@
-import { CommonModule } from '@angular/common';
 import { Component, EventEmitter, Input, OnChanges, Output, SimpleChanges, computed, inject, signal } from '@angular/core';
 import { NonNullableFormBuilder, ReactiveFormsModule, Validators } from '@angular/forms';
 import { NgIcon, provideIcons } from '@ng-icons/core';
@@ -17,7 +16,7 @@ const METRICS: { id: ValidationMetric; name: string; description: string }[] = [
 @Component({
   standalone: true,
   selector: 'app-validation-wizard',
-  imports: [CommonModule, ReactiveFormsModule, NgIcon, ModalFocusDirective, TokenizerSelectorComponent],
+  imports: [ReactiveFormsModule, NgIcon, ModalFocusDirective, TokenizerSelectorComponent],
   providers: [provideIcons({ lucideX })],
   template: `
     @if (open) {
@@ -38,7 +37,6 @@ const METRICS: { id: ValidationMetric; name: string; description: string }[] = [
 export class ValidationWizardComponent implements OnChanges {
   @Input() open = false;
   @Input() row: DatasetInfo | null = null;
-  @Input() initialSelected: ValidationMetric[] = [];
   @Output() readonly closed = new EventEmitter<void>();
   @Output() readonly confirmed = new EventEmitter<ValidationWizardConfirmPayload>();
   readonly metricOptions = METRICS;
@@ -54,7 +52,7 @@ export class ValidationWizardComponent implements OnChanges {
 
   ngOnChanges(changes: SimpleChanges) {
     if (changes['open']?.currentValue === true) {
-      this.selectedMetrics.set([...(this.initialSelected ?? [])]);
+      this.selectedMetrics.set([]);
       this.form.reset({ validateFullDataset: true, validationFraction: 0.5 });
       this.countTokens.set(false);
     }

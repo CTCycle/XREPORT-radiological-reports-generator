@@ -1,7 +1,7 @@
 import { CommonModule } from '@angular/common';
 import { Component, DestroyRef, computed, effect, inject, signal } from '@angular/core';
 import { NgIcon, provideIcons } from '@ng-icons/core';
-import { lucideChevronDown, lucideChevronRight, lucideCircleCheck, lucideCopyPlus, lucideDownload, lucideLock, lucideNetwork, lucidePlus, lucideRotateCcw, lucideSave, lucideTrash2, lucideTriangleAlert, lucideUndo2, lucideUpload, lucideX } from '@ng-icons/lucide';
+import { lucideChevronDown, lucideChevronRight, lucideCircleCheck, lucideCopyPlus, lucideDownload, lucideLock, lucidePlus, lucideRotateCcw, lucideSave, lucideTrash2, lucideTriangleAlert, lucideUndo2, lucideUpload, lucideX } from '@ng-icons/lucide';
 import { buildArchitectureFile, formatBytes, formatParameters, parseArchitectureFile } from '../common/model-architecture';
 import { ArchitectureDiagramComponent } from '../components/architecture-diagram.component';
 import { HelpPopoverComponent } from '@xreport/shared/app/components/help-popover.component';
@@ -106,7 +106,7 @@ const PREVIEW_DEBOUNCE_MS = 150;
   standalone: true,
   selector: 'app-model-page',
   imports: [CommonModule, NgIcon, ArchitectureDiagramComponent, HelpPopoverComponent, ModalFocusDirective],
-  providers: [provideIcons({ lucideChevronDown, lucideChevronRight, lucideCircleCheck, lucideCopyPlus, lucideDownload, lucideLock, lucideNetwork, lucidePlus, lucideRotateCcw, lucideSave, lucideTrash2, lucideTriangleAlert, lucideUndo2, lucideUpload, lucideX })],
+  providers: [provideIcons({ lucideChevronDown, lucideChevronRight, lucideCircleCheck, lucideCopyPlus, lucideDownload, lucideLock, lucidePlus, lucideRotateCcw, lucideSave, lucideTrash2, lucideTriangleAlert, lucideUndo2, lucideUpload, lucideX })],
   styleUrls: ['../styles/TrainingPage.css', '../styles/ModelPage.css'],
   template: `
     <main class="model-page page-container">

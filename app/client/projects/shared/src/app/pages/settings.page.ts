@@ -455,7 +455,6 @@ export class SettingsPage implements OnInit, OnDestroy {
   readonly storageActionError = signal<string | null>(null);
   readonly draft = signal<EditableSettings | null>(null);
   private readonly baseline = signal<EditableSettings | null>(null);
-  readonly defaults = signal<EditableSettings | null>(null);
   // Studio has no inference settings, model access or storage relocation (the storage root is shared with Inference).
   readonly tabs = computed<{ id: SettingsTab; label: string }[]>(() => this.draft()?.inference
     ? [
@@ -969,7 +968,6 @@ export class SettingsPage implements OnInit, OnDestroy {
     const values = this.toEditable(response.values);
     this.draft.set(values);
     this.baseline.set(values);
-    this.defaults.set(this.toEditable(response.defaults));
   }
 
   private toEditable(values: ApplicationSettingsResponse['values']): EditableSettings {

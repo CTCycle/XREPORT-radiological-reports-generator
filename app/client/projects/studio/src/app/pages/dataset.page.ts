@@ -2,7 +2,6 @@ import { CommonModule } from '@angular/common';
 import { Component, computed, DestroyRef, inject, signal } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { FormsModule } from '@angular/forms';
-import { Router } from '@angular/router';
 import { NgIcon, provideIcons } from '@ng-icons/core';
 import { lucideAlertCircle, lucideBarChart2, lucideCheckCircle, lucideDatabase, lucideEye, lucideFileSpreadsheet, lucideFolderUp, lucideLoaderCircle, lucideRefreshCw, lucideSliders, lucideTrash2 } from '@ng-icons/lucide';
 import { DatasetApiService } from '../services/dataset-api.service';
@@ -12,7 +11,7 @@ import { JobPollingService } from '@xreport/shared/app/services/job-polling.serv
 import { JobsApiService } from '@xreport/shared/app/services/jobs-api.service';
 import type { DatasetInfo } from '../types/trainingApi';
 import type { DatasetProcessingConfig } from '../types/studioState';
-import type { ValidationMetric, ValidationWizardConfirmPayload } from '../types/validationWizard';
+import type { ValidationWizardConfirmPayload } from '../types/validationWizard';
 import type { JobLifecycleStatus } from '@xreport/shared/app/types/jobs';
 import { ImageViewerComponent } from '../components/image-viewer.component';
 import { TokenizerSelectorComponent } from '../components/tokenizer-selector.component';
@@ -36,7 +35,7 @@ interface StoredValidationJob { jobId: string; status?: JobLifecycleStatus; prog
        @if (state().dbStatus) { <div class="dataset-db-status" role="status"><ng-icon name="lucideDatabase"/>@if (state().dbStatus?.has_data) { <span>{{ state().dbStatus?.row_count | number }} records available</span> } @else { <span>No dataset records available</span> }</div> }
     </div></main>
     <app-image-viewer [open]="!!viewerDataset()" [datasetName]="viewerDataset()" (closed)="closeViewer()"/>
-    <app-validation-wizard [open]="validationWizardOpen()" [row]="validationWizardDataset()" [initialSelected]="selectedValidationMetrics()" (closed)="validationWizardOpen.set(false)" (confirmed)="confirmValidation($event)"/>
+    <app-validation-wizard [open]="validationWizardOpen()" [row]="validationWizardDataset()" (closed)="validationWizardOpen.set(false)" (confirmed)="confirmValidation($event)"/>
     <app-validation-report-modal [open]="reportOpen()" [datasetName]="reportDataset()?.name ?? null" [loading]="reportLoading()" [error]="reportError()" [progress]="reportProgress()" [status]="reportStatus()" [refreshToken]="reportRefresh()" (closed)="reportOpen.set(false)"/>
   `,
   styleUrl: '../styles/DatasetPage.css',
@@ -47,7 +46,6 @@ export class DatasetPage {
   private readonly appState = inject(StudioStateService);
   private readonly jobsApi = inject(JobsApiService);
   private readonly polling = inject(JobPollingService);
-  private readonly router = inject(Router);
   private readonly destroyRef = inject(DestroyRef);
   private readonly desktopDialog = inject(DesktopDialogService);
   readonly state = this.appState.dataset;
@@ -83,7 +81,6 @@ export class DatasetPage {
   private reconcileDatasetNames(names: { datasets: DatasetInfo[]; count: number }) { const available = new Set(names.datasets.map((dataset) => dataset.name)); this.appState.updateDataset((state) => ({ ...state, datasetNames: names, selectedDatasets: state.selectedDatasets.filter((name) => available.has(name)) })); if (this.viewerDataset() && !available.has(this.viewerDataset()!)) this.closeViewer(); if (this.validationWizardDataset() && !available.has(this.validationWizardDataset()!.name)) { this.validationWizardDataset.set(null); this.validationWizardOpen.set(false); } if (this.reportDataset() && !available.has(this.reportDataset()!.name)) { this.reportDataset.set(null); this.reportOpen.set(false); } }
   openViewer(datasetName: string) { this.viewerDataset.set(datasetName); }
   closeViewer() { this.viewerDataset.set(null); }
-  selectedValidationMetrics(): ValidationMetric[] { const config = this.config(); return [config.pixDist ? 'pixels_distribution' : '', config.textStats ? 'text_statistics' : '', config.imgStats ? 'image_statistics' : ''].filter(Boolean) as ValidationMetric[]; }
   openValidationWizard(dataset: DatasetInfo) { this.validationWizardDataset.set(dataset); this.validationWizardOpen.set(true); }
   async confirmValidation(payload: ValidationWizardConfirmPayload) {
     this.validationWizardOpen.set(false);
@@ -111,5 +108,4 @@ export class DatasetPage {
       if (status.status !== 'completed' && ['failed', 'cancelled'].includes(status.status) && this.reportDataset()?.name === datasetName) { this.reportLoading.set(false); this.reportError.set(status.error ?? `Validation ${status.status}`); }
     });
   }
-  openValidation(dataset: DatasetInfo) { this.viewerDataset.set(null); void this.router.navigate(['/dataset/validate', dataset.name]); }
 }

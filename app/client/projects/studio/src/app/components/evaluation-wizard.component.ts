@@ -1,4 +1,3 @@
-import { CommonModule } from '@angular/common';
 import { Component, computed, EventEmitter, Input, OnChanges, Output, signal, SimpleChanges } from '@angular/core';
 import { NgIcon, provideIcons } from '@ng-icons/core';
 import { lucideActivity, lucideArrowLeft, lucideArrowRight, lucideBarChart2, lucideCheck, lucideTarget, lucideX } from '@ng-icons/lucide';
@@ -41,7 +40,7 @@ const METRICS_CATALOG: MetricCatalogItem[] = [
 @Component({
   standalone: true,
   selector: 'app-evaluation-wizard',
-  imports: [CommonModule, NgIcon, ModalFocusDirective],
+  imports: [NgIcon, ModalFocusDirective],
   providers: [provideIcons({ lucideActivity, lucideArrowLeft, lucideArrowRight, lucideBarChart2, lucideCheck, lucideTarget, lucideX })],
   template: `
     @if (open) {

@@ -1,5 +1,5 @@
 import { CdkConnectedOverlay, CdkOverlayOrigin, ConnectedPosition } from '@angular/cdk/overlay';
-import { Component, ElementRef, EventEmitter, HostListener, Input, Output, ViewChild, inject, signal } from '@angular/core';
+import { Component, ElementRef, HostListener, Input, ViewChild, inject, signal } from '@angular/core';
 import { NgIcon, provideIcons } from '@ng-icons/core';
 import { lucideCircleHelp, lucideX } from '@ng-icons/lucide';
 
@@ -55,7 +55,6 @@ export class HelpPopoverComponent {
   @Input() label = 'More information';
   @Input() title = 'More information';
   @Input() body = '';
-  @Output() readonly closed = new EventEmitter<void>();
   @ViewChild('closeButton') private closeButton?: ElementRef<HTMLButtonElement>;
 
   readonly open = signal(false);
@@ -82,7 +81,6 @@ export class HelpPopoverComponent {
   close(): void {
     if (!this.open()) return;
     this.open.set(false);
-    this.closed.emit();
     queueMicrotask(() => this.returnFocus?.focus());
   }
 

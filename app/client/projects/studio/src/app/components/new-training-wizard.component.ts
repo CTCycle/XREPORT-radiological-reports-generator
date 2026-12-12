@@ -1,4 +1,3 @@
-import { CommonModule } from '@angular/common';
 import { Component, EventEmitter, Input, Output, signal } from '@angular/core';
 import { FormGroup, ReactiveFormsModule } from '@angular/forms';
 import { RouterLink } from '@angular/router';
@@ -11,7 +10,7 @@ import { ModalFocusDirective } from '@xreport/shared/app/components/modal-focus.
 @Component({
   standalone: true,
   selector: 'app-new-training-wizard',
-  imports: [CommonModule, ReactiveFormsModule, RouterLink, NgIcon, ModalFocusDirective],
+  imports: [ReactiveFormsModule, RouterLink, NgIcon, ModalFocusDirective],
   providers: [provideIcons({ lucideActivity, lucideCheck, lucideChevronLeft, lucideChevronRight, lucideCpu, lucideInfo, lucideMonitor, lucidePlay, lucideSettings, lucideX })],
   styleUrl: '../styles/TrainingPage.css',
   template: `

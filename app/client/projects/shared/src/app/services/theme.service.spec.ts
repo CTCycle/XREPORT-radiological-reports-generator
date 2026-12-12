@@ -68,7 +68,6 @@ describe('ThemeService', () => {
     await service.setPreference('light');
 
     expect(service.preference()).toBe('dark');
-    expect(service.persistenceError()).toContain('backend offline');
     expect(TestBed.inject(NotificationService).notifications()[0]?.type).toBe('warning');
   });
 

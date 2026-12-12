@@ -26,15 +26,12 @@ export class StartupReadinessService {
   private completed = false;
 
   readonly phase = signal<StartupPhase>('starting');
-  readonly attemptCount = signal(0);
   readonly startedAt = signal<number | null>(null);
-  readonly lastSuccessfulProbe = signal<number | null>(null);
 
   start(): void {
     if (this.started || this.completed) return;
 
     this.started = true;
-    this.attemptCount.set(0);
     this.resetEscalationWindow();
     this.phase.set('starting');
     markStartupPhase('startup_screen_visible');
@@ -49,7 +46,6 @@ export class StartupReadinessService {
     }
 
     this.clearPollTimer();
-    this.attemptCount.set(0);
     this.resetEscalationWindow();
     this.phase.set('starting');
     void this.probe();
@@ -59,7 +55,6 @@ export class StartupReadinessService {
     if (this.completed || this.requestInFlight) return;
 
     this.requestInFlight = true;
-    this.attemptCount.update((attempts) => attempts + 1);
     try {
       const response = await firstValueFrom(
         this.http
@@ -91,7 +86,6 @@ export class StartupReadinessService {
 
     this.completed = true;
     this.clearPollTimer();
-    this.lastSuccessfulProbe.set(Date.now());
     this.phase.set('ready');
     markStartupPhase('backend_ready');
   }

@@ -114,11 +114,9 @@ describe('StartupReadinessService', () => {
     service.start();
 
     expect(service.phase()).toBe('starting');
-    expect(service.attemptCount()).toBe(1);
     await respondToNextProbe(true);
 
     expect(service.phase()).toBe('ready');
-    expect(service.lastSuccessfulProbe()).not.toBeNull();
     service.start();
     service.retry();
     http.expectNone('/api/health');
