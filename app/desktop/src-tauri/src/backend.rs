@@ -38,7 +38,7 @@ pub struct BackendHandle {
 unsafe impl Send for BackendHandle {}
 unsafe impl Sync for BackendHandle {}
 
-fn shell_log(data_root: &Path, message: &str) {
+pub(crate) fn shell_log(data_root: &Path, message: &str) {
     let directory = data_root.join("logs");
     if fs::create_dir_all(&directory).is_err() {
         return;

@@ -6,7 +6,7 @@ mod runtime;
 mod single_instance;
 mod windows_job;
 
-use backend::BackendHandle;
+use backend::{shell_log, BackendHandle};
 use single_instance::SingleInstance;
 use std::env;
 use std::path::{Path, PathBuf};
@@ -45,31 +45,6 @@ fn data_root() -> PathBuf {
         .join("data")
 }
 
-fn log_shell(data_root: &Path, message: &str) {
-    let directory = data_root.join("logs");
-    let _ = std::fs::create_dir_all(&directory);
-    let path = directory.join("desktop-shell.log");
-    if path
-        .metadata()
-        .map(|metadata| metadata.len() > 2 * 1024 * 1024)
-        .unwrap_or(false)
-    {
-        let first = directory.join("desktop-shell.log.1");
-        let second = directory.join("desktop-shell.log.2");
-        let _ = std::fs::remove_file(&second);
-        let _ = std::fs::rename(&first, &second);
-        let _ = std::fs::rename(&path, &first);
-    }
-    if let Ok(mut file) = std::fs::OpenOptions::new()
-        .create(true)
-        .append(true)
-        .open(path)
-    {
-        use std::io::Write;
-        let _ = writeln!(file, "{}", message.replace('\n', " "));
-    }
-}
-
 #[cfg(target_os = "windows")]
 const STARTUP_ERROR_BASE_URL: &str = "http://tauri.localhost";
 #[cfg(not(target_os = "windows"))]
@@ -91,9 +66,9 @@ fn startup_error_url(data_root: &Path, message: &str) -> Url {
 }
 
 fn show_startup_error(window: &WebviewWindow, data_root: &Path, message: &str) {
-    log_shell(data_root, &format!("startup failure: {message}"));
+    shell_log(data_root, &format!("startup failure: {message}"));
     if let Err(error) = window.navigate(startup_error_url(data_root, message)) {
-        log_shell(
+        shell_log(
             data_root,
             &format!("startup error page navigation failed: {error}"),
         );
@@ -156,7 +131,7 @@ fn start_packaged_backend(window: WebviewWindow, state: DesktopState) {
                         }
                         Ok(None) => {}
                         Err(error) => {
-                            log_shell(
+                            shell_log(
                                 &monitor_data_root,
                                 &format!("backend watchdog error: {error}"),
                             );
@@ -182,7 +157,6 @@ pub fn run() {
     };
 
     tauri::Builder::default()
-        .plugin(tauri_plugin_dialog::init())
         .manage(state.clone())
         .manage(instance)
         .setup(move |app| {

@@ -121,10 +121,7 @@ fn archive_from_overlay(path: &Path) -> Result<Option<ZipArchive<BoundedFile>>, 
         .map_err(|error| format!("open portable runtime overlay: {error}"))
 }
 
-fn open_runtime_archive(
-    expected_variant: &str,
-    expected_version: &str,
-) -> Result<ZipArchive<BoundedFile>, String> {
+fn open_runtime_archive() -> Result<ZipArchive<BoundedFile>, String> {
     let executable =
         env::current_exe().map_err(|error| format!("locate desktop executable: {error}"))?;
     let executable_dir = executable
@@ -136,27 +133,10 @@ fn open_runtime_archive(
     if let Some(archive) = archive_from_overlay(&executable)? {
         return Ok(archive);
     }
-    let sibling_names = [
-        "runtime.zip".to_string(),
-        format!("runtime-{expected_variant}-{expected_version}.zip"),
-    ];
-    for name in sibling_names {
-        let candidate = executable_dir.join(name);
-        if candidate.is_file() {
-            return archive_from_file(&candidate);
-        }
-    }
-    // Tauri's Windows resource bundler preserves the resource key's parent
-    // directory (currently `generated`), while development/manual layouts
-    // may use `resources`.  Check both so MSI and portable layouts share the
-    // same fail-closed extraction path.
-    for resource_archive in [
-        executable_dir.join("generated").join("runtime.zip"),
-        executable_dir.join("resources").join("runtime.zip"),
-    ] {
-        if resource_archive.is_file() {
-            return archive_from_file(&resource_archive);
-        }
+    // The MSI installs the Tauri resource under its `generated` directory.
+    let resource_archive = executable_dir.join("generated").join("runtime.zip");
+    if resource_archive.is_file() {
+        return archive_from_file(&resource_archive);
     }
     Err("no XREPORT Inference runtime archive was found beside the desktop executable".to_string())
 }
@@ -378,7 +358,7 @@ pub fn extract_runtime(
     expected_version: &str,
     expected_variant: &str,
 ) -> Result<RuntimeInfo, String> {
-    let mut archive = open_runtime_archive(expected_variant, expected_version)?;
+    let mut archive = open_runtime_archive()?;
     let archive_manifest =
         validate_archive_contract(&mut archive, expected_version, expected_variant)?;
     let runtime_parent = data_root
@@ -405,7 +385,7 @@ pub fn extract_runtime(
     // already extracted release does not stream hundreds of megabytes from
     // the portable overlay (or several gigabytes from a CUDA bundle).
     drop(archive);
-    let mut archive = open_runtime_archive(expected_variant, expected_version)?;
+    let mut archive = open_runtime_archive()?;
     let staging = runtime_parent.join(format!(".staging-{}", Uuid::new_v4().simple()));
     fs::create_dir_all(&staging)
         .map_err(|error| format!("create runtime staging directory: {error}"))?;
