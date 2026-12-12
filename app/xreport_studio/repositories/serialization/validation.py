@@ -349,7 +349,7 @@ class ValidationRepository(RepositorySupport):
         checkpoint_record = self.checkpoint_repository.get_checkpoint(checkpoint)
         if checkpoint_record is None:
             raise ValueError(f"Checkpoint is not registered: {checkpoint}")
-        self.upsert_table(
+        self.database.insert_into_database(
             pd.DataFrame(
                 [
                     {

@@ -35,11 +35,6 @@ class DatabaseRegistry:
             return self._database
 
     # -------------------------------------------------------------------------
-    def get_if_initialized(self) -> Database | None:
-        with self._lock:
-            return self._database
-
-    # -------------------------------------------------------------------------
     def activate(self, candidate: Database) -> DatabaseActivation:
         """Adopt a prepared candidate without replacing cached repository references."""
         with self._lock:
@@ -78,7 +73,6 @@ class DatabaseRegistry:
 
 database_registry = DatabaseRegistry()
 get_database = database_registry.get
-get_database_if_initialized = database_registry.get_if_initialized
 activate_database = database_registry.activate
 rollback_database_activation = database_registry.rollback
 reset_database = database_registry.reset
@@ -95,7 +89,6 @@ __all__ = [
     "activate_database",
     "finalize_database_activation",
     "get_database",
-    "get_database_if_initialized",
     "reset_database",
     "rollback_database_activation",
 ]
