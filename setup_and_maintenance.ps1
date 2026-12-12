@@ -1105,9 +1105,7 @@ function Get-FrontendFingerprint {
 function Get-FrontendBuildFingerprint {
     param([string]$Project = 'client-angular')
 
-    $context = @("schema=$FrontendBuildStateSchemaVersion", "node=$NodeVersion", "npm=$NpmVersion")
-    # The XREPORT project keeps its original fingerprint; Studio adds its own context.
-    if ($Project -ne 'client-angular') { $context += "project=$Project" }
+    $context = @("schema=$FrontendBuildStateSchemaVersion", "node=$NodeVersion", "npm=$NpmVersion", "project=$Project")
     return Get-FrontendFingerprint -RelativePaths (Get-FrontendProductionInputRelativePaths -Project $Project) -Context $context
 }
 

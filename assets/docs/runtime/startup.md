@@ -274,7 +274,7 @@ The launcher resolves paths relative to `setup_and_maintenance.ps1`, regardless 
 the shell's current directory. **Clear cache** previews and removes disposable
 application-owned caches and regenerable output in repository, frontend,
 backend, desktop-build, and packaged-user locations. Coverage includes the
-canonical and legacy runtime cache roots; nested Python bytecode, pytest, Ruff,
+canonical and backend runtime cache roots; nested Python bytecode, pytest, Ruff,
 Mypy, and coverage files; Angular and dependency caches; TypeScript test output;
 frontend build/coverage output; Cargo/PyInstaller/Tauri intermediates; NLTK
 data; incomplete packaged runtime extraction; and narrowly named abandoned
@@ -351,7 +351,7 @@ selects its own layout before the shared package resolves data roots. Both appli
 its own port and keeps the fail-closed handling of unknown listeners.
 
 - Frontend freshness is tracked per project: `dist/<project>/.xreport-build-state.json`, with the
-  project name in the Studio fingerprint. Launch builds only the project it needs, and only when stale.
+  project name in each fingerprint. Launch builds only the project it needs, and only when stale.
   `-Action RebuildFrontend` builds both unless `-App` is given.
 - `-Action KillProcesses` stops every identified XREPORT, Studio, and desktop process; with
   `-App Xreport|Studio` it stops only that application. Studio backends are recognised by

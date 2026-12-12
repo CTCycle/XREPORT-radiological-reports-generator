@@ -3,31 +3,23 @@ data/models/**
 data/checkpoints/**
 data/studio/checkpoints/**
 data/studio/exports/**
-data/database/**
 database-config.json
 data/logs/**
 app/client/node_modules/
 app/client/dist/
 app/client/dist-ssr/
-app/client/logs/
 data/tokenizers/**
 app/client/*.local
 runtimes/**
-runtimes/cache/
 !runtimes/cache/
 !runtimes/cache/.gitkeep
 app/server/runtimes/cache/
-app/client/.angular/cache/
 
 # Interpreter and test-tool caches
 **/__pycache__/
 **/.pytest_cache/
 **/.mypy_cache/
 **/.ruff_cache/
-
-# Server-side validation scratch outputs remain disposable.
-app/server/assets/QA/.scratch-*/
-app/server/assets/QA/pytest-cache-*/
 
 # Trained model artifacts and downloaded Python wheels are runtime data.
 *.keras
@@ -38,11 +30,6 @@ app/server/assets/QA/pytest-cache-*/
 *.pth
 *.whl
 
-# Large legacy dataset copies removed from the current source tree.
-/dataset/XREP_train.csv
-/dataset/XREP_test.csv
-/XREPORT/data/XREP_dataset.csv
-
 # Python
 *.egg-info/
 .venv/
@@ -52,7 +39,6 @@ dist/
 build/
 .coverage
 htmlcov/
-app/server/uv.lock
 
 # Node / JS
 **/node_modules/
@@ -67,7 +53,6 @@ package-lock.json
 yarn.lock
 
 # IDE / OS
-!.vscode/extensions.json
 .idea/
 .DS_Store
 Thumbs.db
@@ -102,8 +87,6 @@ app/desktop/build/*
 !app/desktop/build/tauri_build.ps1
 !app/desktop/build/verify_release_validation_manifest.py
 !app/desktop/build/validate_native_webview.ps1
-app/desktop/runtime-staging/
-app/desktop/generated/
 app/desktop/src-tauri/generated/
 app/desktop/src-tauri/gen/
 app/desktop/src-tauri/ui/

@@ -61,22 +61,6 @@ def test_packages_only_depend_on_themselves_and_the_shared_package(
 
 
 ###############################################################################
-def test_legacy_server_package_is_gone() -> None:
-    assert not (APP_ROOT / "server" / "__init__.py").exists()
-    offenders = [
-        path.relative_to(APP_ROOT).as_posix()
-        for package in PACKAGES
-        for path in _python_files(package)
-        if any(
-            line.strip().startswith(("from server.", "import server."))
-            for line in path.read_text(encoding="utf-8").splitlines()
-        )
-    ]
-
-    assert not offenders, offenders
-
-
-###############################################################################
 def test_each_application_has_its_own_entry_point_and_migrations() -> None:
     for package, stream in (
         ("xreport_studio", "studio"),

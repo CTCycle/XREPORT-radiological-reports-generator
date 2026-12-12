@@ -33,15 +33,12 @@ try {
         (Join-Path $repoRoot 'app\server\xreport\__pycache__\module.pyc'),
         (Join-Path $repoRoot 'app\server\.pytest_cache\v\cache\lastfailed'),
         (Join-Path $repoRoot 'app\server\.venv\Lib\site-packages\tool\.mypy_cache\cache.db'),
-        (Join-Path $repoRoot 'app\server\assets\QA\pytest-cache-fixture\cache.json'),
-        (Join-Path $repoRoot 'app\client\.angular\cache\angular.bin'),
         (Join-Path $repoRoot 'app\client\node_modules\.cache\bundler.bin'),
         (Join-Path $repoRoot 'app\client\node_modules\.vite\deps\_metadata.json'),
         (Join-Path $repoRoot 'app\client\projects\inference\.cache\compiler.bin'),
         (Join-Path $repoRoot 'app\client\dist\client-angular\index.html'),
         (Join-Path $repoRoot 'app\client\out-tsc\spec\test.js'),
         (Join-Path $repoRoot 'app\client\coverage\client\index.html'),
-        (Join-Path $repoRoot 'app\desktop\src-tauri\app\generated.bin'),
         (Join-Path $repoRoot 'app\desktop\build\tauri-cpu-release.json'),
         (Join-Path $repoRoot '.coverage.worker-123'),
         (Join-Path $appDataRoot 'runtimes\cache\python\bytecode.pyc'),
@@ -61,8 +58,7 @@ try {
         (Join-Path $repoRoot 'settings\.env'),
         (Join-Path $repoRoot 'settings\.env.example'),
         (Join-Path $repoRoot 'settings\.env.production'),
-        (Join-Path $repoRoot 'settings\storage-location.json'),
-        (Join-Path $repoRoot 'app\server\assets\QA\validation-report.json')
+        (Join-Path $repoRoot 'settings\storage-location.json')
     )
     foreach ($path in $persistentFiles) { Write-FixtureFile -Path $path }
     $pointerPath = Join-Path $appDataRoot 'storage-location.json'
@@ -276,7 +272,6 @@ try {
         (Join-Path $uninstallRepo 'runtimes\python\python.exe'),
         (Join-Path $uninstallRepo 'app\server\xreport\__pycache__\entry.pyc'),
         (Join-Path $uninstallRepo 'app\client\node_modules\.vite\deps\cache.json'),
-        (Join-Path $uninstallRepo 'app\client\.angular\cache\cache.json'),
         (Join-Path $uninstallData 'runtimes\runtime\python.exe'),
         (Join-Path $uninstallData 'runtimes\.staging-aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa\partial.bin'),
         (Join-Path $uninstallData 'state\desktop-ready.json'),

@@ -104,8 +104,6 @@ function Get-XReportDesktopBuildStatePaths {
         'build\cargo-target',
         'src-tauri\generated',
         'src-tauri\gen',
-        # Obsolete nested build output from early desktop builds.
-        'src-tauri\app',
         'src-tauri\ui'
     )) { Join-Path $RepoRoot "app\desktop\$relativePath" }
 }
@@ -347,8 +345,7 @@ function Get-XReportCacheTargets {
         if (-not [string]::IsNullOrWhiteSpace($Path) -and -not (& $isExcluded $Path)) { [void]$targets.Add([pscustomobject]@{ Path = $Path; Label = $Label; KeepRoot = [bool]$KeepRoot; PreserveNames = @('.gitkeep'); PlanError = $PlanError }) }
     }.GetNewClosure()
     & $add (Join-Path $RepoRoot 'runtimes\cache') 'Repository runtime and tool caches' -KeepRoot
-    & $add (Join-Path $RepoRoot 'app\server\runtimes\cache') 'Legacy backend cache root'
-    & $add (Join-Path $RepoRoot 'app\client\.angular\cache') 'Legacy Angular CLI cache'
+    & $add (Join-Path $RepoRoot 'app\server\runtimes\cache') 'Backend runtime cache'
     & $add (Join-Path $RepoRoot 'app\client\node_modules\.cache') 'Frontend dependency cache'
     & $add (Join-Path $RepoRoot 'app\client\node_modules\.vite') 'Frontend Vite transform cache'
     & $add (Join-Path $RepoRoot 'app\client\dist') 'Generated Angular frontend'
@@ -388,18 +385,6 @@ function Get-XReportCacheTargets {
         (Join-Path $RepoRoot 'app\desktop\node_modules\.cache'),
         (Join-Path $RepoRoot 'app\desktop\node_modules\.vite')
     ) + @(Get-XReportDesktopBuildStatePaths -RepoRoot $RepoRoot)) { & $add $path 'Generated desktop build state' }
-    $qaCacheRoot = Join-Path $RepoRoot 'app\server\assets\QA'
-    if (Test-Path -LiteralPath $qaCacheRoot -PathType Container) {
-        if (-not (Test-CleanupReparseChain -Path $qaCacheRoot -AllowedRoot $RepoRoot)) {
-            & $add $qaCacheRoot 'QA cache scan skipped'
-        } else {
-            try {
-                foreach ($qaCache in Get-ChildItem -LiteralPath $qaCacheRoot -Directory -Force -ErrorAction Stop | Where-Object { $_.Name -match '^pytest-cache-[A-Za-z0-9._-]+$' }) {
-                    & $add $qaCache.FullName 'Ignored disposable pytest cache'
-                }
-            } catch { & $add $qaCacheRoot 'QA cache scan failed' -PlanError $_.Exception.Message }
-        }
-    }
     $desktopBuild = Join-Path $RepoRoot 'app\desktop\build'
     if (Test-Path -LiteralPath $desktopBuild -PathType Container) {
         if (-not (Test-CleanupReparseChain -Path $desktopBuild -AllowedRoot $RepoRoot)) {
@@ -452,7 +437,6 @@ function Get-XReportCacheTargets {
                     continue
                 }
                 if ($entry -is [IO.DirectoryInfo]) {
-                    if ($entry.Name -match '^pytest-cache-[A-Za-z0-9._-]+$' -and $directory.Equals($qaCacheRoot, [StringComparison]::OrdinalIgnoreCase)) { & $add $entry.FullName 'Ignored disposable pytest cache'; continue }
                     if ($cacheNames -contains $entry.Name) { & $add $entry.FullName 'Nested Python/tool cache'; continue }
                     if ($pruneNames -contains $entry.Name) { continue }
                     $stack.Push($entry.FullName)
@@ -466,7 +450,6 @@ function Get-XReportCacheTargets {
     $bytecodeRoots = @(
         (Join-Path $RepoRoot 'app\server\.venv'),
         (Join-Path $RepoRoot 'app\server\.venv-studio'),
-        (Join-Path $RepoRoot '.venv'),
         (Join-Path $RepoRoot 'runtimes\python')
     )
     foreach ($bytecodeRoot in $bytecodeRoots) {
@@ -565,7 +548,6 @@ function Get-XReportUninstallTargets {
     foreach ($path in @(
         (Join-Path $root 'app\server\.venv'),
         (Join-Path $root 'app\server\.venv-studio'),
-        (Join-Path $root '.venv'),
         (Join-Path $root 'app\client\node_modules'),
         (Join-Path $root 'app\client\dist'),
         (Join-Path $root 'app\client\dist-ssr'),

@@ -37,7 +37,6 @@ set "UI_PORT=8003"
 set "STUDIO_FASTAPI_PORT=5013"
 set "STUDIO_UI_PORT=8013"
 set "TEST_RESULT=0"
-set "BACKEND_PHASE=SKIPPED"
 set "FRONTEND_BOOTSTRAP_PHASE=SKIPPED"
 set "FRONTEND_UNIT_PHASE=SKIPPED"
 set "PYTEST_PHASE=SKIPPED"
@@ -154,12 +153,7 @@ if /i "%STANDARD_TEST_SKIP_LIVE_SERVERS%"=="false" if "%HAS_E2E%"=="1" (
     if errorlevel 1 (
       if not exist "%CLIENT_DIR%\node_modules" (
         echo [INFO] Installing frontend dependencies...
-        if exist "%CLIENT_DIR%\package-lock.json" (
-          call "%NPM_CMD%" --prefix "%CLIENT_DIR%" ci
-          if errorlevel 1 call "%NPM_CMD%" --prefix "%CLIENT_DIR%" install
-        ) else (
-          call "%NPM_CMD%" --prefix "%CLIENT_DIR%" install
-        )
+        call "%NPM_CMD%" --prefix "%CLIENT_DIR%" ci
         if errorlevel 1 (
           set "LIVE_SERVER_PHASE=FAIL"
           set "TEST_RESULT=1"

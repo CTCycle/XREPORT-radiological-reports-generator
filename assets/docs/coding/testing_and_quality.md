@@ -24,8 +24,8 @@ Last updated: 2026-10-29
   root-level pytest configuration file.
 - Validate changed API contracts and job-lifecycle behavior with targeted tests.
 - Run `cargo check` from `app/desktop/src-tauri` for the Rust desktop shell;
-  `build.rs` must always invoke `tauri_build` so the checked-in capability
-  files are available to `tauri::generate_context!()` during debug builds.
+  `build.rs` must always invoke `tauri_build` so the generated context that
+  `tauri::generate_context!()` reads is available during debug builds.
 - Keep `app/shared/openapi.xreport.json` and `openapi.studio.json` synchronized with
   `create_app("xreport")` / `create_app("studio")` (`app/scripts/export_openapi.py`) and
   regenerate Angular types with `npm run generate:api` after contract changes.

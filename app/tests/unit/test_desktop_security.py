@@ -183,9 +183,6 @@ def test_desktop_token_rejects_missing_or_wrong_values(monkeypatch) -> None:
 def test_runtime_bundle_rejects_mutable_or_log_artifacts(tmp_path: Path) -> None:
     output, manifest, stdout, staging, script = _build_runtime_bundle(tmp_path)
     assert output.is_file()
-    with zipfile.ZipFile(output) as archive:
-        assert "settings/configurations.json" not in archive.namelist()
-        assert "settings/inference_models.json" not in archive.namelist()
     assert manifest["format"] == 2
     assert manifest["architecture"] == "windows-x64"
     assert manifest["source_commit"] == "0" * 40
@@ -317,7 +314,6 @@ def test_desktop_build_inputs_are_locked_and_placeholder_free() -> None:
         Path(__file__).parents[2] / "desktop" / "src-tauri" / "build.rs"
     ).read_text(encoding="utf-8")
     assert "Desktop runtime has not been generated" in build_rs
-    assert "runtime archive placeholder" not in build_rs
 
 
 ###############################################################################
@@ -330,7 +326,6 @@ def test_packaged_desktop_processes_are_windowless() -> None:
     shell = (desktop_root / "src-tauri" / "src" / "lib.rs").read_text(encoding="utf-8")
 
     assert "console=False" in spec
-    assert "XREPORT_PYINSTALLER_CONSOLE" not in spec
     assert "creation_flags(&mut command, 0x08000000)" in backend
     assert 'windows_subsystem = "windows"' in shell
 

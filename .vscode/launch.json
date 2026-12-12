@@ -21,7 +21,7 @@
         "--host",
         "127.0.0.1",
         "--port",
-        "7690"
+        "5003"
       ],
       "jinja": true,
       "serverReadyAction": {
@@ -48,7 +48,7 @@
         "--host",
         "127.0.0.1",
         "--port",
-        "4512"
+        "8003"
       ],
       "console": "integratedTerminal",
       "serverReadyAction": {

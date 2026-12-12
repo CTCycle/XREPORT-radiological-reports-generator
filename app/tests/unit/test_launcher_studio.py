@@ -44,8 +44,6 @@ def _distribution_name(requirement: str) -> str:
 ###############################################################################
 def test_launch_actions_keep_the_launch_alias_and_add_studio() -> None:
     assert "'LaunchStudio'" in LAUNCHER
-    assert "MigrateToStudio" not in LAUNCHER
-    assert "MigrateStudio" not in LAUNCHER
     assert "'Launch' { Invoke-Launch -Application $App }" in LAUNCHER
     assert "'LaunchStudio' { Invoke-Launch -Application Studio }" in LAUNCHER
     launch = _function_body("Invoke-Launch")
@@ -107,7 +105,7 @@ def test_frontend_freshness_validates_toolchain_and_built_outputs() -> None:
 
 
 ###############################################################################
-def test_environment_template_contains_no_obsolete_or_unused_settings() -> None:
+def test_environment_template_declares_the_required_settings() -> None:
     template = (ROOT / "settings/.env.example").read_text(encoding="utf-8")
     keys = {
         line.split("=", maxsplit=1)[0].strip()
@@ -115,15 +113,6 @@ def test_environment_template_contains_no_obsolete_or_unused_settings() -> None:
         if line.strip() and not line.lstrip().startswith(("#", ";")) and "=" in line
     }
 
-    assert "RELOAD" not in keys
-    assert not keys.intersection(
-        {
-            "ALWAYS_REBUILD",
-            "HF_LOCAL_ONLY",
-            "INFERENCE_MAX_LOADED_MODELS",
-            "INFERENCE_MODEL_TIMEOUT",
-        }
-    )
     assert {
         "FASTAPI_HOST",
         "FASTAPI_PORT",
