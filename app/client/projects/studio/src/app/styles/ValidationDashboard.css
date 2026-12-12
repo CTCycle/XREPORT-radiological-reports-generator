@@ -53,13 +53,6 @@
     border: 1px solid var(--accent-color);
 }
 
-.validation-dashboard .validation-progress {
-    display: flex;
-    flex-direction: column;
-    gap: 0.5rem;
-    margin-bottom: 1.5rem;
-}
-
 .validation-dashboard .progress-bar {
     height: 10px;
     border-radius: 999px;
@@ -71,17 +64,6 @@
     height: 100%;
     background: linear-gradient(90deg, var(--accent-color-strong), var(--accent-color));
     transition: width 0.4s ease;
-}
-
-.validation-dashboard .progress-meta {
-    display: flex;
-    justify-content: space-between;
-    font-size: 0.85rem;
-    color: var(--text-secondary);
-}
-
-.validation-dashboard .progress-status {
-    text-transform: capitalize;
 }
 
 .validation-dashboard .validation-content {
@@ -139,75 +121,6 @@
     font-size: 1rem;
     font-weight: 600;
     font-family: ui-monospace, SFMono-Regular, Consolas, monospace;
-}
-
-.validation-dashboard .stat-value.highlight {
-    color: var(--accent-color);
-}
-
-/* Chart Section */
-.validation-dashboard .chart-section {
-    background: var(--surface-elevated);
-    border: 1px solid var(--border-subtle);
-    border-radius: 8px;
-    padding: 1rem;
-    box-shadow: var(--shadow-sm);
-}
-
-.validation-dashboard .chart-title {
-    color: var(--accent-color);
-    font-size: 0.9rem;
-    font-weight: 600;
-    margin-bottom: 1rem;
-    text-transform: uppercase;
-    letter-spacing: 0.5px;
-}
-
-.validation-dashboard .chart-title-icon {
-    display: inline;
-    margin-right: 8px;
-}
-
-.validation-dashboard .result-message {
-    color: var(--text-secondary);
-    margin: 0 0 1.25rem;
-}
-
-.validation-dashboard .histogram {
-    display: flex;
-    flex-direction: column;
-    gap: 0.5rem;
-    height: 250px;
-}
-
-.validation-dashboard .histogram-bars {
-    align-items: flex-end;
-    border-bottom: 1px solid var(--border-color);
-    display: flex;
-    flex: 1;
-    gap: 1px;
-    min-height: 0;
-}
-
-.validation-dashboard .histogram-bar {
-    background: var(--chart-primary);
-    border-radius: 2px 2px 0 0;
-    display: block;
-    flex: 1 1 0;
-    min-width: 1px;
-    opacity: 0.8;
-    transition: opacity 0.15s ease;
-}
-
-.validation-dashboard .histogram-bar:hover {
-    opacity: 1;
-}
-
-.validation-dashboard .chart-axis {
-    color: var(--text-secondary);
-    display: flex;
-    font-size: 0.7rem;
-    justify-content: space-between;
 }
 
 /* Loading State */

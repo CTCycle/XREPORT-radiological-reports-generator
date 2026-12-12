@@ -598,11 +598,6 @@
     font-size: var(--text-sm);
 }
 
-.guided-tour-footer {
-    justify-content: flex-end;
-    margin: 0 -1rem -1rem;
-}
-
 .guided-tour-navigation {
     display: flex;
     gap: 0.45rem;

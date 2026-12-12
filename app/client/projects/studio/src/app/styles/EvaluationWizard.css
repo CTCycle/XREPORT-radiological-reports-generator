@@ -283,16 +283,6 @@
   background: var(--border-color, #e2e8f0);
 }
 
-.range-value-input {
-  text-align: left;
-  width: 100%;
-  background: var(--bg-primary);
-  border: 1px solid var(--border-color);
-  padding: 0.5rem;
-  border-radius: 6px;
-  color: var(--text-primary);
-}
-
 .param-description {
   margin-top: 1rem;
   font-size: 0.85rem;

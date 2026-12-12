@@ -285,23 +285,6 @@
     background: transparent;
 }
 
-
-/* Processing & Evaluation Content Wrappers */
-.processing-content,
-.evaluation-content {
-    display: flex;
-    flex-direction: column;
-    gap: 0.75rem;
-}
-
-/* Adjust config grid for full width */
-.config-grid-compact {
-    display: grid;
-    grid-template-columns: repeat(4, 1fr);
-    gap: 1rem;
-    margin-bottom: 0.5rem;
-}
-
 /* Dataset Processing Split View */
 .dataset-processing-split {
     display: grid;
@@ -347,56 +330,10 @@
     padding-top: 1rem;
 }
 
-.vertical-separator {
-    width: 1px;
-    background-color: var(--border-color);
-    margin: 0.5rem 0;
-}
-
-/* Config Grid - Vertical Layout for Side Panel */
-.config-grid-compact-vertical {
-    display: flex;
-    flex-direction: column;
-    gap: 1.25rem;
-    margin-bottom: 0.5rem;
-}
-
-/* Remove card styling from form groups in config panel */
-.config-grid-compact-vertical .form-group {
-    background: transparent;
-    border: none;
-    padding: 0;
-    margin: 0;
-    box-shadow: none;
-    border-radius: 0;
-    gap: 0;
-}
-
-.config-grid-compact-vertical .form-label {
-    font-size: 0.8rem;
-    line-height: 1.1;
-    margin-bottom: 0.35rem;
-}
-
-.config-panel-title {
-    font-size: 0.85rem;
-    font-weight: 600;
-    color: var(--text-secondary);
-    margin: 0;
-    margin-bottom: 0.75rem;
-    text-transform: uppercase;
-    letter-spacing: 0.5px;
-}
-
 .processing-actions {
     margin-top: auto;
     display: flex;
     justify-content: center;
-}
-
-.text-right {
-    text-align: right;
-    justify-content: flex-end;
 }
 
 /* Upload Section Styles */
@@ -501,41 +438,6 @@
     accent-color: var(--accent-color-strong);
 }
 
-/* LED Status Indicator */
-.status-led {
-    width: 12px;
-    height: 12px;
-    border-radius: 50%;
-    flex-shrink: 0;
-    box-shadow: 0 0 4px currentColor;
-    transition: all 0.3s ease;
-}
-
-.status-led.led-green {
-    background: var(--success-color);
-    box-shadow: 0 0 8px var(--success-soft);
-}
-
-.status-led.led-red {
-    background: var(--error-color);
-    box-shadow: 0 0 8px var(--error-soft);
-}
-
-/* Build Dataset Row Layout */
-.build-dataset-row {
-    display: flex;
-    align-items: center;
-    gap: 0.75rem;
-    margin-top: 0.25rem;
-}
-
-.dataset-actions {
-    display: flex;
-    justify-content: center;
-    align-items: center;
-    gap: 0.35rem;
-}
-
 .btn-icon-small {
     display: inline-flex;
     align-items: center;
@@ -624,64 +526,9 @@
     animation: spin 1s linear infinite;
 }
 
-/* Disabled button state */
 /* Form Styles */
-.config-grid {
-    display: grid;
-    grid-template-columns: repeat(4, 1fr);
-    gap: 0.75rem;
-}
 
 /* Checkbox Styles */
-.form-checkbox {
-    display: flex;
-    align-items: center;
-    gap: 0.5rem;
-    cursor: pointer;
-    background: var(--input-bg);
-    padding: 0.35rem 0.5rem;
-    border-radius: 6px;
-    border: 1px solid var(--border-color);
-    min-width: 0;
-    position: relative;
-}
-
-.form-checkbox:hover {
-    background: var(--surface-elevated);
-    border-color: var(--input-border);
-}
-
-.checkbox-visual {
-    width: 14px;
-    height: 14px;
-    border-radius: 4px;
-    border: 1px solid var(--input-border);
-    background: var(--surface-elevated);
-    display: flex;
-    align-items: center;
-    justify-content: center;
-    transition: all 0.2s;
-    flex-shrink: 0;
-}
-
-input[type="checkbox"]:checked+.checkbox-visual {
-    background: var(--accent-color);
-    border-color: var(--accent-color);
-}
-
-.checkbox-visual::after {
-    content: '';
-    width: 6px;
-    height: 6px;
-    background: var(--on-accent);
-    border-radius: 2px;
-    opacity: 0;
-    transition: opacity 0.2s;
-}
-
-input[type="checkbox"]:checked+.checkbox-visual::after {
-    opacity: 1;
-}
 
 .checkbox-label {
     font-size: 0.75rem;
@@ -702,12 +549,6 @@ input[type="checkbox"] {
     clip: rect(0, 0, 0, 0);
     white-space: nowrap;
     border: 0;
-}
-
-/* Actions Bar */
-/* Span helpers for grid */
-.span-4 {
-    grid-column: 1 / -1;
 }
 
 /* Dataset Validation Page */
@@ -752,48 +593,14 @@ input[type="checkbox"] {
 }
 
 /* Image-folder picker */
-.modal-backdrop {
-    position: fixed;
-    inset: 0;
-    background: var(--overlay-color);
-    display: flex;
-    align-items: center;
-    justify-content: center;
-    z-index: 1100;
-}
-
-.modal-header {
-    display: flex;
-    justify-content: space-between;
-    align-items: center;
-    padding: 1rem 1.25rem;
-    border-bottom: 1px solid var(--border-color);
-}
 
 .dataset-table-empty span {
     grid-column: 1 / -1;
     text-align: center;
 }
 
-.modal-header h2 {
-    margin: 0;
-    font-size: 1.1rem;
-    color: var(--text-primary);
-}
-
-.modal-footer {
-    display: flex;
-    justify-content: flex-end;
-    gap: 0.5rem;
-    padding: 1rem 1.25rem;
-    border-top: 1px solid var(--border-color);
-}
-
 /* Responsive */
 @media (max-width: 1024px) {
-    .config-grid-compact {
-        grid-template-columns: repeat(2, 1fr);
-    }
 
     .upload-row-content {
         flex-direction: column;
@@ -811,10 +618,6 @@ input[type="checkbox"] {
 
     .load-dataset-description {
         max-width: 420px;
-    }
-
-    .dataset-selector-bar {
-        flex-wrap: wrap;
     }
 
     .dataset-table {
@@ -862,12 +665,6 @@ input[type="checkbox"] {
     .processing-config-panel {
         max-width: 100%;
         width: 100%;
-    }
-
-    .vertical-separator {
-        width: 100%;
-        height: 1px;
-        margin: 0;
     }
 }
 
@@ -939,9 +736,5 @@ input[type="checkbox"] {
     .dataset-container > .header h1 {
         font-size: var(--text-page-title);
         overflow-wrap: anywhere;
-    }
-
-    .modal-footer {
-        flex-wrap: wrap;
     }
 }

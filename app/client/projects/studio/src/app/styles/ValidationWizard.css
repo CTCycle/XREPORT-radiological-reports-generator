@@ -180,13 +180,6 @@
     background-color: var(--bg-secondary, #ffffff);
 }
 
-.wizard-card {
-    background: var(--bg-primary, #f0f4f8);
-    border: 1px solid var(--border-color, #e2e8f0);
-    border-radius: 12px;
-    padding: 1.25rem;
-}
-
 .wizard-step-title {
     font-size: 0.75rem;
     text-transform: uppercase;
