@@ -2,12 +2,10 @@ import { CommonModule } from '@angular/common';
 import { NO_ERRORS_SCHEMA } from '@angular/core';
 import { FormsModule } from '@angular/forms';
 import { TestBed } from '@angular/core/testing';
-import { Router } from '@angular/router';
 import { of } from 'rxjs';
 import { vi } from 'vitest';
 import { StudioStateService } from '../services/studio-state.service';
 import { DatasetApiService } from '../services/dataset-api.service';
-import { DesktopDialogService } from '../services/desktop-dialog.service';
 import { JobPollingService } from '@xreport/shared/app/services/job-polling.service';
 import { JobsApiService } from '@xreport/shared/app/services/jobs-api.service';
 import { TrainingApiService } from '../services/training-api.service';
@@ -51,8 +49,6 @@ describe('DatasetPage filesystem access', () => {
         { provide: StudioStateService, useValue: appState },
         { provide: JobPollingService, useValue: {} },
         { provide: JobsApiService, useValue: {} },
-        { provide: Router, useValue: {} },
-        { provide: DesktopDialogService, useValue: { isTauriSurface: () => false } },
       ],
     });
     TestBed.overrideComponent(DatasetPage, {
@@ -135,8 +131,6 @@ describe('DatasetPage filesystem access', () => {
         { provide: StudioStateService, useValue: appState },
         { provide: JobPollingService, useValue: polling },
         { provide: JobsApiService, useValue: { get: vi.fn() } },
-        { provide: Router, useValue: {} },
-        { provide: DesktopDialogService, useValue: { isTauriSurface: () => false } },
       ],
     });
     TestBed.overrideComponent(DatasetPage, {
