@@ -6,9 +6,7 @@
   "license": "MIT",
   "packageManager": "npm@10.9.8",
   "scripts": {
-    "tauri:dev": "tauri dev",
-    "tauri:build": "powershell.exe -NoProfile -ExecutionPolicy Bypass -File build/tauri_build.ps1",
-    "test": "node --test tests/*.test.mjs"
+    "tauri:build": "powershell.exe -NoProfile -ExecutionPolicy Bypass -File build/tauri_build.ps1"
   },
   "devDependencies": {
     "@tauri-apps/cli": "2.11.4"

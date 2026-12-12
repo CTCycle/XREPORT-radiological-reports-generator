@@ -25,22 +25,8 @@ $msi = Join-Path $ReleaseRoot "$prefix.msi"
 $checksum = Join-Path $ReleaseRoot "$prefix.sha256"
 $metadataPath = Join-Path $ReleaseRoot "$prefix-build.json"
 if (-not $RuntimeAudit) { $RuntimeAudit = Join-Path $repoRoot "runtimes\cache\desktop-validation\runtime-$Variant-$Version.json" }
-$runtimeAudit = $RuntimeAudit
 function Assert-File([string]$Path) {
     if (-not (Test-Path -LiteralPath $Path -PathType Leaf)) { throw "Expected desktop artifact is missing: $Path" }
-}
-
-function Invoke-Checked {
-    param([string]$FilePath, [string[]]$ArgumentList = @(), [string]$WorkingDirectory = $repoRoot)
-    $display = "$FilePath " + ($ArgumentList -join ' ')
-    Write-Host "[RUN] $display" -ForegroundColor Cyan
-    Push-Location $WorkingDirectory
-    try {
-        & $FilePath @ArgumentList
-        if ($LASTEXITCODE -ne 0) { throw "$FilePath failed with exit code $LASTEXITCODE." }
-    }
-    finally { Pop-Location }
-    Write-Host "[DONE] $display" -ForegroundColor Green
 }
 
 Write-Host "[START] Desktop artifact verification: $Variant $Version" -ForegroundColor Cyan
