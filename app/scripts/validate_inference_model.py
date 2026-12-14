@@ -161,14 +161,6 @@ def _deferred_payload(
 
 
 ###############################################################################
-def _expected_hashes(value: str | list[str], image_count: int) -> list[str]:
-    hashes = [value] if isinstance(value, str) else list(value)
-    if len(hashes) != image_count:
-        raise ValueError("Provide exactly one --fixture-sha256 value per --image")
-    return hashes
-
-
-###############################################################################
 def _configure_validation_cache() -> Path | None:
     """Redirect Transformers' dynamic-module cache for isolated validation runs."""
     configured_root = os.environ.get("XREPORT_VALIDATION_CACHE_ROOT", "").strip()
@@ -252,294 +244,257 @@ def load_case_manifest(path: Path) -> list[ValidationCase]:
 
 
 ###############################################################################
-def validate_cached_model(
-    *,
-    model_ref: str,
-    image_paths: list[Path],
-    profile: GenerationProfile,
-    clinical_context: str,
-    fixture_provenance: str,
-    fixture_deidentification: str,
-    fixture_sha256: str | list[str],
-) -> dict[str, object]:
-    """Validate one locally installed public model and return its evidence."""
-    _configure_validation_cache()
-    settings = get_server_settings().inference
-    catalog = InferenceModelCatalog(settings).list_models()
-    selected = next(
-        (model for model in catalog.models if model.model_ref == model_ref), None
-    )
-    if selected is None:
-        return _deferred_payload(
-            model_ref=model_ref,
-            revision=None,
-            catalog_status="not_configured",
-            reason=f"Model is not configured: {model_ref}",
-        )
-    if selected.provider != "huggingface" or selected.status not in {
-        "ready",
-        "unvalidated",
-    }:
-        payload = _deferred_payload(
-            model_ref=selected.model_ref,
-            revision=selected.model_revision,
-            catalog_status=selected.status,
-            reason=selected.status_message
-            or "The cache-only validator supports Hugging Face catalogue entries only.",
-        )
-        path = _write_run_log(model_ref, payload)
-        return {**payload, "log": str(path.relative_to(ROOT_DIR))}
+class RecordingRepository:
+    """Capture what the inference job would persist, without touching the database."""
 
-    manifest_entry = next(
-        (
-            entry
-            for entry in embedded_inference_models()
-            if entry.model_ref == selected.model_ref
-        ),
-        None,
-    )
-    if manifest_entry is None:
-        payload = _deferred_payload(
-            model_ref=selected.model_ref,
-            revision=selected.model_revision,
-            catalog_status=selected.status,
-            reason=(
-                "The selected Hugging Face catalogue entry is absent from the "
-                "configured manifest."
-            ),
-        )
-        path = _write_run_log(model_ref, payload)
-        return {**payload, "log": str(path.relative_to(ROOT_DIR))}
+    # -------------------------------------------------------------------------
+    def __init__(self) -> None:
+        self.saved_reports: list[dict[str, str]] = []
+        self.generation_config: dict[str, object] = {}
 
-    if not image_paths:
-        raise ValueError("At least one fixture image is required")
-    hashes = _expected_hashes(fixture_sha256, len(image_paths))
-    fixtures: list[dict[str, str]] = []
-    images: list[InferenceImage] = []
-    for image_path, expected_hash in zip(image_paths, hashes, strict=True):
-        resolved_path = image_path.resolve()
-        if not resolved_path.is_file():
-            raise FileNotFoundError(resolved_path)
-        data = resolved_path.read_bytes()
-        fixtures.append(
-            _fixture_metadata(
-                resolved_path,
-                data,
-                provenance=fixture_provenance,
-                deidentification=fixture_deidentification,
-                expected_sha256=expected_hash,
-            )
-        )
-        images.append(
-            InferenceImage(
-                filename=resolved_path.name,
-                content_type=mimetypes.guess_type(resolved_path.name)[0]
-                or "application/octet-stream",
-                data=data,
-                size_bytes=len(data),
-            )
+    # -------------------------------------------------------------------------
+    def save_generated_reports(
+        self, reports: list[dict[str, str]], **kwargs: object
+    ) -> None:
+        self.saved_reports = list(reports)
+        generation_config = kwargs.get("generation_config")
+        self.generation_config = (
+            dict(generation_config) if isinstance(generation_config, dict) else {}
         )
 
-    manifest = selected.model_dump(mode="json")
-    manifest["revision"] = selected.model_revision
 
-    ###############################################################################
-    class RecordingRepository:
-        saved_reports: list[dict[str, str]] = []
-        generation_config: dict[str, object] = {}
+###############################################################################
+class _CaseRunner:
+    """Run one-image validation jobs against one resident model and time them."""
 
-        # -------------------------------------------------------------------------
-        def save_generated_reports(
-            self, reports: list[dict[str, str]], **kwargs: object
-        ) -> None:
-            self.saved_reports = list(reports)
-            generation_config = kwargs.get("generation_config")
-            self.generation_config = (
-                dict(generation_config) if isinstance(generation_config, dict) else {}
-            )
+    # -------------------------------------------------------------------------
+    def __init__(
+        self,
+        *,
+        model_ref: str,
+        selected: Any,
+        manifest: dict[str, Any],
+        provider: HuggingFaceProvider,
+        runtime: InferenceRuntimeCoordinator,
+        job_manager: JobManager,
+        image_store: InferenceImageStore,
+        recorder: RecordingRepository,
+    ) -> None:
+        self.model_ref = model_ref
+        self.selected = selected
+        self.manifest = manifest
+        self.provider = provider
+        self.runtime = runtime
+        self.job_manager = job_manager
+        self.image_store = image_store
+        self.recorder = recorder
+        self.original_load = provider._load
+        self.original_generate_study = provider._generate_study
+        self.load_count = 0
+        self.load_seconds: list[float] = []
+        self.generation_seconds: list[float] = []
+        self.peak_cuda_enabled = False
+        self.peak_by_case: dict[str, int | None] = {}
 
-    job_manager = JobManager()
-    image_store = InferenceImageStore()
-    provider = HuggingFaceProvider(settings)
-    runtime = InferenceRuntimeCoordinator(
-        huggingface_provider=provider,
-        installation_manager=ModelInstallationManager(),
-    )
-    recorder = RecordingRepository()
-    request_id = "validation_fixture"
-    image_store.store(request_id, images)
-    original_get_manager = inference_service.get_job_manager
-    original_get_store = inference_service.get_inference_image_store
-    original_get_provider = inference_service.get_huggingface_provider
-    original_repository = inference_service.InferenceRepository
-    inference_service.get_job_manager = lambda: job_manager
-    inference_service.get_inference_image_store = lambda: image_store
-    inference_service.get_huggingface_provider = lambda: provider
-    inference_service.InferenceRepository = lambda: recorder  # type: ignore[assignment]
-    job_id = "validation-job"
-    job_manager.jobs[job_id] = JobState(
-        job_id=job_id,
-        job_type="inference",
-        status="running",
-    )
-    image_store.link_job(job_id, request_id)
+    # -------------------------------------------------------------------------
+    def install(self) -> None:
+        self.provider._load = self._timed_load  # type: ignore[method-assign]
+        self.provider._generate_study = self._timed_generate_study  # type: ignore[method-assign]
 
-    timings: dict[str, float] = {}
-    peak_cuda_enabled = False
-    original_load = provider._load
-    original_generate_study = provider._generate_study
+    # -------------------------------------------------------------------------
+    def restore(self) -> None:
+        self.provider._load = self.original_load  # type: ignore[method-assign]
+        self.provider._generate_study = self.original_generate_study  # type: ignore[method-assign]
 
-    def timed_load(load_manifest: dict[str, Any]):
-        nonlocal peak_cuda_enabled
+    # -------------------------------------------------------------------------
+    def _timed_load(self, load_manifest: dict[str, Any]):
         started = time.perf_counter()
-        loaded = original_load(load_manifest)
-        timings["load_seconds"] = time.perf_counter() - started
-        runtime_metadata = provider._runtime_metadata(loaded[0])
+        loaded = self.original_load(load_manifest)
+        self.load_count += 1
+        self.load_seconds.append(time.perf_counter() - started)
+        runtime_metadata = self.provider._runtime_metadata(loaded[0])
         if runtime_metadata["cuda_used"] and runtime_metadata["cuda_available"]:
             import torch  # pyright: ignore[reportMissingImports]
 
             torch.cuda.reset_peak_memory_stats()
-            peak_cuda_enabled = True
+            self.peak_cuda_enabled = True
         return loaded
 
-    def timed_generate_study(**kwargs: Any):
+    # -------------------------------------------------------------------------
+    def _timed_generate_study(self, **kwargs: Any):
         started = time.perf_counter()
         try:
-            return original_generate_study(**kwargs)
+            return self.original_generate_study(**kwargs)
         finally:
-            timings["generation_seconds"] = time.perf_counter() - started
+            self.generation_seconds.append(time.perf_counter() - started)
 
-    provider._load = timed_load  # type: ignore[method-assign]
-    provider._generate_study = timed_generate_study  # type: ignore[method-assign]
-    total_started = time.perf_counter()
-    try:
-        result = run_inference_job(
-            model_ref=model_ref,
-            model_revision=selected.model_revision,
-            model_manifest=manifest,
-            generation_profile=profile,
-            clinical_context=clinical_context,
-            request_id=request_id,
+    # -------------------------------------------------------------------------
+    def _reset_peak_memory(self) -> None:
+        if self.peak_cuda_enabled:
+            import torch  # pyright: ignore[reportMissingImports]
+
+            torch.cuda.reset_peak_memory_stats()
+
+    # -------------------------------------------------------------------------
+    def _peak_memory(self) -> int | None:
+        if not self.peak_cuda_enabled:
+            return None
+        import torch  # pyright: ignore[reportMissingImports]
+
+        return int(torch.cuda.max_memory_allocated())
+
+    # -------------------------------------------------------------------------
+    def run_case(
+        self,
+        case: ValidationCase,
+        data: bytes,
+        fixture: dict[str, str],
+        *,
+        run_id: str,
+    ) -> dict[str, object]:
+        request_id = f"validation_case_{run_id}"
+        job_id = f"validation-job-{run_id}"
+        image = InferenceImage(
+            filename=fixture["filename"],
+            content_type=mimetypes.guess_type(fixture["filename"])[0]
+            or "application/octet-stream",
+            data=data,
+            size_bytes=len(data),
+        )
+        self.image_store.store(request_id, [image])
+        self.image_store.link_job(job_id, request_id)
+        self.job_manager.jobs[job_id] = JobState(
             job_id=job_id,
-            job_manager=job_manager,
-            inference_image_store=image_store,
-            runtime=runtime,
-            repository=cast(InferenceRepository, recorder),
+            job_type="inference",
+            status="running",
         )
-        previous_result = job_manager.jobs[job_id].result or {}
-        job_manager.jobs[job_id].update(
-            status="completed",
-            result={**previous_result, **result},
-        )
-    finally:
-        timings["total_seconds"] = time.perf_counter() - total_started
-        inference_service.get_job_manager = original_get_manager
-        inference_service.get_inference_image_store = original_get_store
-        inference_service.get_huggingface_provider = original_get_provider
-        inference_service.InferenceRepository = original_repository
-
-    job_status = job_manager.get_job_status(job_id) or {}
-    if job_status.get("status") != "completed":
-        raise RuntimeError(
-            "Validation job did not complete: "
-            f"{job_status.get('error', job_status.get('status'))}"
-        )
-    api_result = job_status.get("result") or {}
-    reports = api_result.get("reports")
-    display_sections = api_result.get("display_sections")
-    provenance = api_result.get("provenance")
-    if not isinstance(reports, dict) or not reports:
-        raise RuntimeError("The provider returned no reports")
-    if not isinstance(display_sections, dict) or not isinstance(provenance, dict):
-        raise RuntimeError("The job result omitted display sections or provenance")
-    if (
-        api_result.get("count") != len(reports)
-        or api_result.get("report_filenames") != list(reports)
-        or api_result.get("reports_ordered") != list(reports.values())
-    ):
-        raise RuntimeError("The job result is not API-compatible")
-    declared_sections = set(selected.output_sections)
-    for filename, report in reports.items():
-        sections = display_sections.get(filename)
-        if not isinstance(sections, dict) or set(sections) != declared_sections:
-            raise RuntimeError(
-                f"Output sections do not match the declared contract for {filename}"
+        self.recorder.saved_reports = []
+        self.recorder.generation_config = {}
+        self._reset_peak_memory()
+        started = time.perf_counter()
+        generation_count_before = len(self.generation_seconds)
+        try:
+            result = run_inference_job(
+                model_ref=self.model_ref,
+                model_revision=self.selected.model_revision,
+                model_manifest=self.manifest,
+                generation_profile=case.profile,
+                clinical_context=case.clinical_context,
+                request_id=request_id,
+                job_id=job_id,
+                job_manager=self.job_manager,
+                inference_image_store=self.image_store,
+                runtime=self.runtime,
+                repository=cast(InferenceRepository, self.recorder),
             )
-        if any(
+            previous_result = self.job_manager.jobs[job_id].result or {}
+            self.job_manager.jobs[job_id].update(
+                status="completed",
+                result={**previous_result, **result},
+            )
+        except Exception as exc:  # noqa: BLE001
+            self.job_manager.jobs[job_id].update(status="failed", error=str(exc))
+            return {
+                "case_id": case.case_id,
+                "filename": fixture["filename"],
+                "sha256": fixture["sha256"],
+                "clinical_context": case.clinical_context,
+                "generation_profile": case.profile,
+                "error": str(exc),
+                "total_seconds": time.perf_counter() - started,
+                "generation_seconds": sum(
+                    self.generation_seconds[generation_count_before:]
+                ),
+                "peak_cuda_memory_bytes": self._peak_memory(),
+            }
+
+        total_seconds = time.perf_counter() - started
+        job_status = self.job_manager.get_job_status(job_id) or {}
+        if job_status.get("status") != "completed":
+            return {
+                "case_id": case.case_id,
+                "filename": fixture["filename"],
+                "sha256": fixture["sha256"],
+                "clinical_context": case.clinical_context,
+                "generation_profile": case.profile,
+                "error": str(
+                    job_status.get("error")
+                    or f"Validation job ended as {job_status.get('status')}"
+                ),
+                "total_seconds": total_seconds,
+                "generation_seconds": sum(
+                    self.generation_seconds[generation_count_before:]
+                ),
+                "peak_cuda_memory_bytes": self._peak_memory(),
+            }
+
+        api_result = job_status.get("result") or {}
+        reports = api_result.get("reports")
+        display_sections = api_result.get("display_sections")
+        provenance = api_result.get("provenance")
+        input_metadata = api_result.get("inference_metadata")
+        report = reports.get(fixture["filename"]) if isinstance(reports, dict) else None
+        sections = (
+            display_sections.get(fixture["filename"])
+            if isinstance(display_sections, dict)
+            else None
+        )
+        declared_sections = set(self.selected.output_sections)
+        errors: list[str] = []
+        if not isinstance(reports, dict) or set(reports) != {fixture["filename"]}:
+            errors.append("The independent case returned an unexpected report map")
+        if not isinstance(report, str) or not report.strip():
+            errors.append("The independent case returned no non-empty report")
+        if not isinstance(display_sections, dict) or not isinstance(sections, dict):
+            errors.append("The independent case omitted display sections")
+        elif set(sections) != declared_sections or any(
             not isinstance(value, str) or not value.strip()
             for value in sections.values()
         ):
-            raise RuntimeError(f"Output sections contain an empty value for {filename}")
-        if "raw_report" in declared_sections and sections["raw_report"] != report:
-            raise RuntimeError("Raw report text changed before the display contract")
-    if recorder.saved_reports != [
-        {"image": filename, "report": report} for filename, report in reports.items()
-    ]:
-        raise RuntimeError("Raw report text changed at the persistence boundary")
-    if not {"display_sections", "provenance"}.issubset(recorder.generation_config):
-        raise RuntimeError(
-            "Persistence metadata omitted display sections or provenance"
-        )
+            errors.append("The independent case violated the declared output contract")
+        if not isinstance(provenance, dict):
+            errors.append("The independent case omitted provenance")
+        if not isinstance(input_metadata, list) or len(input_metadata) != 1:
+            errors.append("The independent case omitted one-image input metadata")
+        else:
+            metadata = input_metadata[0]
+            if not isinstance(metadata, dict):
+                errors.append("The independent case metadata is malformed")
+            elif (
+                metadata.get("filename") != fixture["filename"]
+                or metadata.get("generation_profile") != case.profile
+                or metadata.get("clinical_context") != case.clinical_context
+            ):
+                errors.append("The independent case input contract was not preserved")
+        if self.recorder.saved_reports != [
+            {"image": fixture["filename"], "report": report}
+        ]:
+            errors.append("Raw report text changed at the persistence boundary")
+        if not {"display_sections", "provenance"}.issubset(
+            self.recorder.generation_config
+        ):
+            errors.append("Persistence metadata omitted display sections or provenance")
 
-    runtime_metadata = provenance.get("runtime")
-    if not isinstance(runtime_metadata, dict):
-        runtime_metadata = {}
-    input_metadata = api_result.get("metadata")
-    if not isinstance(input_metadata, list):
-        input_metadata = []
-    payload: dict[str, object] = {
-        "status": "passed",
-        "real_inference": True,
-        "model": manifest_entry.repository_id,
-        "model_ref": selected.model_ref,
-        "revision": selected.model_revision,
-        "adapter": selected.adapter,
-        "generation_profile": profile,
-        "requested_device": runtime_metadata.get("requested_device"),
-        "resolved_runtime_devices": runtime_metadata.get("resolved_devices", []),
-        "resolved_device": runtime_metadata.get("resolved_device"),
-        "dtype": runtime_metadata.get("model_dtype"),
-        "cuda_available": runtime_metadata.get("cuda_available"),
-        "cuda_used": runtime_metadata.get("cuda_used"),
-        "image_count": len(images),
-        "input_tensor_dimensions": [
-            item.get("processed_tensor_dimensions")
-            for item in input_metadata
-            if isinstance(item, dict)
-        ],
-        "load_seconds": timings.get("load_seconds"),
-        "generation_seconds": timings.get("generation_seconds"),
-        "total_seconds": timings.get("total_seconds"),
-        "peak_cuda_memory_bytes": None,
-        "report_character_counts": {
-            filename: len(report) for filename, report in reports.items()
-        },
-        "output_sections": {
-            filename: sorted(sections)
-            for filename, sections in display_sections.items()
-            if isinstance(sections, dict)
-        },
-        "contract_hash": validation_contract_hash(manifest_entry),
-        "fixtures": fixtures,
-        "reports": reports,
-        "display_sections": display_sections,
-        "provenance": provenance,
-        "api_result": api_result,
-        "captured_at": datetime.now(timezone.utc).isoformat(),
-        "weights_downloaded": False,
-        "manifest_promoted": False,
-    }
-    if len(fixtures) == 1:
-        payload["fixture"] = fixtures[0]
-    if peak_cuda_enabled:
-        import torch  # pyright: ignore[reportMissingImports]
-
-        payload["peak_cuda_memory_bytes"] = int(torch.cuda.max_memory_allocated())
-
-    RECEIPT_DIR.mkdir(parents=True, exist_ok=True)
-    receipt = RECEIPT_DIR / f"{_slug(model_ref)}-{selected.model_revision}.json"
-    receipt.write_text(json.dumps(payload, indent=2, sort_keys=True), encoding="utf-8")
-    return {**payload, "receipt": str(receipt.relative_to(ROOT_DIR))}
+        case_result: dict[str, object] = {
+            "case_id": case.case_id,
+            "filename": fixture["filename"],
+            "sha256": fixture["sha256"],
+            "clinical_context": case.clinical_context,
+            "generation_profile": case.profile,
+            "report": report,
+            "display_sections": sections,
+            "provenance": provenance,
+            "input_metadata": input_metadata,
+            "total_seconds": total_seconds,
+            "generation_seconds": sum(
+                self.generation_seconds[generation_count_before:]
+            ),
+            "peak_cuda_memory_bytes": self._peak_memory(),
+        }
+        if errors:
+            case_result["errors"] = errors
+        self.peak_by_case[case.case_id] = self._peak_memory()
+        return case_result
 
 
 ###############################################################################
@@ -556,9 +511,8 @@ def validate_cached_cases(
 ) -> dict[str, object]:
     """Run independent one-image cases while reusing one loaded model.
 
-    This is intentionally separate from ``validate_cached_model``: each case
-    gets its own job, request, context, profile, and persisted technical result,
-    while the study validator sends all images in one request.
+    Each case gets its own job, request, context, profile, and persisted
+    technical result.
     """
     if not cases:
         raise ValueError("At least one independent validation case is required")
@@ -628,21 +582,6 @@ def validate_cached_cases(
     manifest = selected.model_dump(mode="json")
     manifest["revision"] = selected.model_revision
 
-    ###############################################################################
-    class RecordingRepository:
-        saved_reports: list[dict[str, str]] = []
-        generation_config: dict[str, object] = {}
-
-        # -------------------------------------------------------------------------
-        def save_generated_reports(
-            self, reports: list[dict[str, str]], **kwargs: object
-        ) -> None:
-            self.saved_reports = list(reports)
-            generation_config = kwargs.get("generation_config")
-            self.generation_config = (
-                dict(generation_config) if isinstance(generation_config, dict) else {}
-            )
-
     job_manager = JobManager()
     image_store = InferenceImageStore()
     provider = HuggingFaceProvider(settings)
@@ -655,203 +594,28 @@ def validate_cached_cases(
     original_get_store = inference_service.get_inference_image_store
     original_get_provider = inference_service.get_huggingface_provider
     original_repository = inference_service.InferenceRepository
-    original_load = provider._load
-    original_generate_study = provider._generate_study
-
-    load_count = 0
-    load_seconds: list[float] = []
-    generation_seconds: list[float] = []
-    peak_cuda_enabled = False
-    peak_by_case: dict[str, int | None] = {}
-
-    def timed_load(load_manifest: dict[str, Any]):
-        nonlocal load_count, peak_cuda_enabled
-        started = time.perf_counter()
-        loaded = original_load(load_manifest)
-        load_count += 1
-        load_seconds.append(time.perf_counter() - started)
-        runtime_metadata = provider._runtime_metadata(loaded[0])
-        if runtime_metadata["cuda_used"] and runtime_metadata["cuda_available"]:
-            import torch  # pyright: ignore[reportMissingImports]
-
-            torch.cuda.reset_peak_memory_stats()
-            peak_cuda_enabled = True
-        return loaded
-
-    def timed_generate_study(**kwargs: Any):
-        started = time.perf_counter()
-        try:
-            return original_generate_study(**kwargs)
-        finally:
-            generation_seconds.append(time.perf_counter() - started)
-
-    provider._load = timed_load  # type: ignore[method-assign]
-    provider._generate_study = timed_generate_study  # type: ignore[method-assign]
+    runner = _CaseRunner(
+        model_ref=model_ref,
+        selected=selected,
+        manifest=manifest,
+        provider=provider,
+        runtime=runtime,
+        job_manager=job_manager,
+        image_store=image_store,
+        recorder=recorder,
+    )
+    runner.install()
     inference_service.get_job_manager = lambda: job_manager
     inference_service.get_inference_image_store = lambda: image_store
     inference_service.get_huggingface_provider = lambda: provider
     inference_service.InferenceRepository = lambda: recorder  # type: ignore[assignment]
-
-    def _reset_peak_memory() -> None:
-        if peak_cuda_enabled:
-            import torch  # pyright: ignore[reportMissingImports]
-
-            torch.cuda.reset_peak_memory_stats()
-
-    def _peak_memory() -> int | None:
-        if not peak_cuda_enabled:
-            return None
-        import torch  # pyright: ignore[reportMissingImports]
-
-        return int(torch.cuda.max_memory_allocated())
-
-    def _run_case(
-        case: ValidationCase,
-        data: bytes,
-        fixture: dict[str, str],
-        *,
-        run_id: str,
-    ) -> dict[str, object]:
-        request_id = f"validation_case_{run_id}"
-        job_id = f"validation-job-{run_id}"
-        image = InferenceImage(
-            filename=fixture["filename"],
-            content_type=mimetypes.guess_type(fixture["filename"])[0]
-            or "application/octet-stream",
-            data=data,
-            size_bytes=len(data),
-        )
-        image_store.store(request_id, [image])
-        image_store.link_job(job_id, request_id)
-        job_manager.jobs[job_id] = JobState(
-            job_id=job_id,
-            job_type="inference",
-            status="running",
-        )
-        recorder.saved_reports = []
-        recorder.generation_config = {}
-        _reset_peak_memory()
-        started = time.perf_counter()
-        generation_count_before = len(generation_seconds)
-        try:
-            result = run_inference_job(
-                model_ref=model_ref,
-                model_revision=selected.model_revision,
-                model_manifest=manifest,
-                generation_profile=case.profile,
-                clinical_context=case.clinical_context,
-                request_id=request_id,
-                job_id=job_id,
-                job_manager=job_manager,
-                inference_image_store=image_store,
-                runtime=runtime,
-                repository=cast(InferenceRepository, recorder),
-            )
-            previous_result = job_manager.jobs[job_id].result or {}
-            job_manager.jobs[job_id].update(
-                status="completed",
-                result={**previous_result, **result},
-            )
-        except Exception as exc:  # noqa: BLE001
-            job_manager.jobs[job_id].update(status="failed", error=str(exc))
-            return {
-                "case_id": case.case_id,
-                "filename": fixture["filename"],
-                "sha256": fixture["sha256"],
-                "clinical_context": case.clinical_context,
-                "generation_profile": case.profile,
-                "error": str(exc),
-                "total_seconds": time.perf_counter() - started,
-                "generation_seconds": sum(generation_seconds[generation_count_before:]),
-                "peak_cuda_memory_bytes": _peak_memory(),
-            }
-
-        total_seconds = time.perf_counter() - started
-        job_status = job_manager.get_job_status(job_id) or {}
-        if job_status.get("status") != "completed":
-            return {
-                "case_id": case.case_id,
-                "filename": fixture["filename"],
-                "sha256": fixture["sha256"],
-                "clinical_context": case.clinical_context,
-                "generation_profile": case.profile,
-                "error": str(
-                    job_status.get("error")
-                    or f"Validation job ended as {job_status.get('status')}"
-                ),
-                "total_seconds": total_seconds,
-                "generation_seconds": sum(generation_seconds[generation_count_before:]),
-                "peak_cuda_memory_bytes": _peak_memory(),
-            }
-
-        api_result = job_status.get("result") or {}
-        reports = api_result.get("reports")
-        display_sections = api_result.get("display_sections")
-        provenance = api_result.get("provenance")
-        input_metadata = api_result.get("inference_metadata")
-        report = reports.get(fixture["filename"]) if isinstance(reports, dict) else None
-        sections = (
-            display_sections.get(fixture["filename"])
-            if isinstance(display_sections, dict)
-            else None
-        )
-        declared_sections = set(selected.output_sections)
-        errors: list[str] = []
-        if not isinstance(reports, dict) or set(reports) != {fixture["filename"]}:
-            errors.append("The independent case returned an unexpected report map")
-        if not isinstance(report, str) or not report.strip():
-            errors.append("The independent case returned no non-empty report")
-        if not isinstance(display_sections, dict) or not isinstance(sections, dict):
-            errors.append("The independent case omitted display sections")
-        elif set(sections) != declared_sections or any(
-            not isinstance(value, str) or not value.strip()
-            for value in sections.values()
-        ):
-            errors.append("The independent case violated the declared output contract")
-        if not isinstance(provenance, dict):
-            errors.append("The independent case omitted provenance")
-        if not isinstance(input_metadata, list) or len(input_metadata) != 1:
-            errors.append("The independent case omitted one-image input metadata")
-        else:
-            metadata = input_metadata[0]
-            if not isinstance(metadata, dict):
-                errors.append("The independent case metadata is malformed")
-            elif (
-                metadata.get("filename") != fixture["filename"]
-                or metadata.get("generation_profile") != case.profile
-                or metadata.get("clinical_context") != case.clinical_context
-            ):
-                errors.append("The independent case input contract was not preserved")
-        if recorder.saved_reports != [{"image": fixture["filename"], "report": report}]:
-            errors.append("Raw report text changed at the persistence boundary")
-        if not {"display_sections", "provenance"}.issubset(recorder.generation_config):
-            errors.append("Persistence metadata omitted display sections or provenance")
-
-        case_result: dict[str, object] = {
-            "case_id": case.case_id,
-            "filename": fixture["filename"],
-            "sha256": fixture["sha256"],
-            "clinical_context": case.clinical_context,
-            "generation_profile": case.profile,
-            "report": report,
-            "display_sections": sections,
-            "provenance": provenance,
-            "input_metadata": input_metadata,
-            "total_seconds": total_seconds,
-            "generation_seconds": sum(generation_seconds[generation_count_before:]),
-            "peak_cuda_memory_bytes": _peak_memory(),
-        }
-        if errors:
-            case_result["errors"] = errors
-        peak_by_case[case.case_id] = _peak_memory()
-        return case_result
 
     case_results: list[dict[str, object]] = []
     errors: list[str] = []
     repeat_result: dict[str, object] | None = None
     try:
         for case, data, fixture in prepared_cases:
-            result = _run_case(case, data, fixture, run_id=case.case_id)
+            result = runner.run_case(case, data, fixture, run_id=case.case_id)
             case_results.append(result)
             result_errors = result.get("errors")
             if isinstance(result_errors, list):
@@ -875,7 +639,7 @@ def validate_cached_cases(
                 )
             elif not errors:
                 provider.unload()
-                repeat_case_result = _run_case(
+                repeat_case_result = runner.run_case(
                     repeat_case[0],
                     repeat_case[1],
                     repeat_case[2],
@@ -900,11 +664,11 @@ def validate_cached_cases(
                     and not repeat_errors
                     and report_reused
                     and sections_reused
-                    and load_count >= 2
+                    and runner.load_count >= 2
                 )
                 repeat_result["report_reused"] = report_reused
                 repeat_result["sections_reused"] = sections_reused
-                repeat_result["load_count"] = load_count
+                repeat_result["load_count"] = runner.load_count
                 repeat_result["reuse_ok"] = repeat_ok
                 if not repeat_ok:
                     errors.append(
@@ -916,8 +680,7 @@ def validate_cached_cases(
         inference_service.get_inference_image_store = original_get_store
         inference_service.get_huggingface_provider = original_get_provider
         inference_service.InferenceRepository = original_repository
-        provider._load = original_load  # type: ignore[method-assign]
-        provider._generate_study = original_generate_study  # type: ignore[method-assign]
+        runner.restore()
 
     completed: list[dict[str, object]] = []
     for result in case_results:
@@ -991,14 +754,14 @@ def validate_cached_cases(
         "technical_passed": technical_passed,
     }
     resource = {
-        "model_load_count": load_count,
-        "model_load_seconds": load_seconds,
-        "generation_seconds": generation_seconds,
+        "model_load_count": runner.load_count,
+        "model_load_seconds": runner.load_seconds,
+        "generation_seconds": runner.generation_seconds,
         "peak_cuda_memory_bytes": max(
-            (value for value in peak_by_case.values() if value is not None),
+            (value for value in runner.peak_by_case.values() if value is not None),
             default=None,
         ),
-        "peak_cuda_memory_by_case": peak_by_case,
+        "peak_cuda_memory_by_case": runner.peak_by_case,
         "runtime": runtime_metadata,
     }
     payload: dict[str, object] = {

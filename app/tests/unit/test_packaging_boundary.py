@@ -119,5 +119,4 @@ def test_only_sanctioned_scripts_reference_both_applications() -> None:
     assert both <= {
         "export_openapi.py",
         "initialize_database.py",
-        "validate_resilience_baseline.py",
     }

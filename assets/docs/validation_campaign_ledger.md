@@ -564,8 +564,7 @@ see [testing and quality rules](coding/testing_and_quality.md).
   spoken accessibility remain outside those results.
 - `S51` bounded concurrency recheck passed 15 tests across
   [`test_job_lifecycle.py`](../../app/tests/unit/test_job_lifecycle.py)
-  and
-  [`test_resilience_harness.py`](../../app/tests/unit/test_resilience_harness.py)
+  and the since-removed resilience harness test
   on source candidate `b98a9b60492b63fb41a904e3cff4815325b8d075`. These checks
   cover atomic duplicate-start rejection, overlap and cleanup for distinct job
   types, and the resilience harness's scenario and worker-observation
