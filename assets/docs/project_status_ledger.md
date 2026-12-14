@@ -1,6 +1,6 @@
 # XREPORT Project Status Ledger
 
-Last updated: 2026-11-25
+Last updated: 2026-12-14
 
 This is the canonical current-status summary for XREPORT. It records scoped
 component confidence, active issues, and known limits; it is not a development
@@ -18,6 +18,7 @@ and release contents in the [changelog](../../CHANGELOG.md).
   E2E (Inference 7, Studio 11) and Playwright browser suites (Inference 19,
   Studio 16) on isolated SQLite roots. Hosted CI on `develop` had been failing
   since 2026-11-09 on one stale launcher-cleanup assertion; fixed in 4.0.1.
+- Codebase cleanup (2026-12-14, unreleased, see the changelog): after removing dead code and legacy fallbacks, Ruff (`app/server`) and Pyright are clean; 353 backend unit tests (8 skipped); 119 Angular unit tests; both builds, lint and the built-server test; `cargo check` and `cargo test`; live API and Playwright E2E (Inference 26 passed, 1 skipped; Studio 27 passed) on isolated SQLite roots; screenshots of every route and settings tab in both themes and two widths match the pre-cleanup baseline; both applications launched and stopped through `setup_and_maintenance.ps1`. Not rerun: a packaged desktop build and smoke test (the Rust runtime-archive lookup and the native WebView validator's Reports check changed), PostgreSQL.
 - Validation debt that still applies: PostgreSQL for the separated schemas,
   Studio training of the default preset on the 6 GB reference GPU (it filled
   the GPU without finishing an epoch), packaged inference with a real model,

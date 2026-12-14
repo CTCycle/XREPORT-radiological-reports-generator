@@ -6,6 +6,18 @@
 
 - The desktop release workflow's approval phase now runs on the release tag (`gh workflow run desktop-release.yml --ref vX.Y.Z -f package_run_id=<run> -f approval_commit=<sha>`). It reads the approved manifest and runtime audits from `approval_commit`, which must be on `main`, and publishes with `--verify-tag`. The workflow's token got HTTP 403 when the 4.0.1 approval run (dispatched from `main`) created the release on the tagged commit, because the two commits had different workflow files. The `version` and `source_commit` inputs are removed.
 
+### Codebase cleanup
+
+No supported behaviour changed. Removed code that nothing called, compatibility paths for earlier versions, and duplicated logic.
+
+- **Removed endpoint:** `GET /api/validation/reports/{dataset_name}` (Studio). Use the `/api/validation/runs/...` endpoints.
+- **Removed compatibility:** the `DATABASE_*` / `EMBEDDED_DATABASE` environment purge, the `psycopg2` engine alias, the dedicated message for pre-4.0 shared-schema databases (they are still refused as unversioned), the `theme-preference` storage read, the `npm install` fallback in the test runner, extra desktop runtime-archive lookups, and launcher cleanup of folders only earlier versions created (root `.venv`, `.angular/cache`, `src-tauri/app`, `app/server/assets/QA`).
+- **Removed dependencies:** `pydantic-settings`, `@tauri-apps/api`, `@tauri-apps/plugin-dialog`, `tauri-plugin-dialog`, `thiserror`.
+- **Studio desktop code removed:** Studio is never packaged, so its native folder picker and startup markup are gone.
+- **Removed scripts:** the resilience baseline and public-model validators, the packaged training close/reopen validator, and the Dataset/Training scenarios of the native WebView validator.
+- **Fixed:** `-Action InstallStudio` rejected every healthy environment because a variable in the runtime probe overwrote its own output parameter.
+- The frontend rebuilds once on the first launch after this change (the build fingerprint no longer special-cases XREPORT Inference).
+
 ## 4.0.1 (2026-11-25)
 
 Patch release. XREPORT Inference is still the only packaged application; databases, checkpoints and settings from 4.0.0 are used unchanged (no schema migration).
