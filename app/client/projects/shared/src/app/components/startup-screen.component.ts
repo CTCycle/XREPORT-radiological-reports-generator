@@ -37,7 +37,6 @@ function stepForProgress(progress: number): string {
 }
 
 @Component({
-  standalone: true,
   selector: 'app-startup-screen',
   template: `
     <main

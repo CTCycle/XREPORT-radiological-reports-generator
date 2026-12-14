@@ -13,7 +13,7 @@ import {
   ModelUpdateCheckResponse,
   RuntimeReleaseResponse,
 } from '../types/inferenceApi';
-import { JobStartResponse } from '../types/jobs';
+import { JobStartResponse } from '../types/generated/xreport/types.gen';
 
 @Injectable({ providedIn: 'root' })
 export class InferenceApiService {

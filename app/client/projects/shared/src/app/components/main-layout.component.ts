@@ -63,8 +63,8 @@ import { SystemStatusService } from '../services/system-status.service';
       </div>
       <app-system-status-bar [studio]="studio" />
       <app-toast-host />
-      @if (tipsOpen()) { <app-tips-and-tricks [open]="true" [studio]="studio" (closed)="tipsOpen.set(false)" /> }
-      @if (activeTour(); as tour) { <app-guided-tour [definition]="tour" [open]="true" (closed)="activeTour.set(null)" /> }
+      @if (tipsOpen()) { <app-tips-and-tricks [studio]="studio" (closed)="tipsOpen.set(false)" /> }
+      @if (activeTour(); as tour) { <app-guided-tour [definition]="tour" (closed)="activeTour.set(null)" /> }
     </div>
   `,
   styleUrl: '../styles/MainLayout.css',

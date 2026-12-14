@@ -9,7 +9,6 @@ const CHECK_DELAY_MS = 400;
 
 /** Searchable, grouped tokenizer picker that verifies the chosen tokenizer with the backend. */
 @Component({
-  standalone: true,
   selector: 'app-tokenizer-selector',
   imports: [FormsModule],
   template: `

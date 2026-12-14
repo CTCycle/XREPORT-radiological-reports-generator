@@ -45,8 +45,10 @@ function formatShape(shape: (number | null)[]): string {
   return `[${shape.map((dim) => (dim === null ? 'B' : String(dim))).join(', ')}]`;
 }
 
+const heightOf = (node: ArchitectureNode) => NODE_HEIGHT + ((node.repeat ?? 1) > 1 ? CHIP_ROW : 0);
+const chipsOf = (node: ArchitectureNode) => ((node.repeat ?? 1) > 1 ? stackChips(node.repeat ?? 1, node.kind === 'encoder_stack' ? 'E' : 'D') : []);
+
 @Component({
-  standalone: true,
   selector: 'app-architecture-diagram',
   imports: [NgIcon],
   providers: [provideIcons({ lucideMaximize, lucideZoomIn, lucideZoomOut })],
@@ -131,8 +133,6 @@ export class ArchitectureDiagramComponent implements OnInit, OnDestroy {
     if (!graph) return { width: 0, height: 0, nodes, edges: [] as PlacedEdge[] };
 
     const byId = new Map(graph.nodes.map((node) => [node.id, node]));
-    const heightOf = (node: ArchitectureNode) => NODE_HEIGHT + ((node.repeat ?? 1) > 1 ? CHIP_ROW : 0);
-    const chipsOf = (node: ArchitectureNode) => ((node.repeat ?? 1) > 1 ? stackChips(node.repeat ?? 1, node.kind === 'encoder_stack' ? 'E' : 'D') : []);
     const top = stacked ? MARGIN : MARGIN + 18;
 
     if (stacked) {

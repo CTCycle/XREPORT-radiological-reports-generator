@@ -1,7 +1,10 @@
 import { Injectable } from '@angular/core';
 import { Observable, catchError, defer, exhaustMap, from, of, switchMap, takeWhile, timer } from 'rxjs';
 import { ApiResult } from './api-request.service';
-import { JobStatusResponse } from '../types/jobs';
+import { JobStatusResponse } from '../types/generated/xreport/types.gen';
+
+export const isTerminalStatus = (status: JobStatusResponse['status'] | undefined): boolean =>
+  status === 'completed' || status === 'failed' || status === 'cancelled';
 
 @Injectable({ providedIn: 'root' })
 export class JobPollingService {
@@ -36,7 +39,7 @@ export class JobPollingService {
           error,
         });
       }),
-      takeWhile((status) => !['completed', 'failed', 'cancelled'].includes(status.status), true),
+      takeWhile((status) => !isTerminalStatus(status.status), true),
       catchError((error: unknown) => of(this.failureStatus(jobId, error instanceof Error ? error.message : String(error), pollInterval))),
     );
   }

@@ -5,7 +5,6 @@ import type { ValidationReport, ValidationRunSummary } from '../types/validation
 import { ValidationStatisticsComponent } from './validation-statistics.component';
 
 @Component({
-  standalone: true,
   imports: [ValidationStatisticsComponent],
   template: '<app-validation-statistics datasetName="chest" [refreshToken]="token" />',
 })

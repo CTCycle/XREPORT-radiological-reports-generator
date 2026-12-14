@@ -6,7 +6,6 @@ import type { ImageMetadataResponse } from '../types/trainingApi';
 import { ModalFocusDirective } from '@xreport/shared/app/components/modal-focus.directive';
 
 @Component({
-  standalone: true,
   selector: 'app-image-viewer',
   imports: [NgIcon, ModalFocusDirective],
   providers: [provideIcons({ lucideAlertCircle, lucideChevronLeft, lucideChevronRight, lucideLoaderCircle, lucideX })],

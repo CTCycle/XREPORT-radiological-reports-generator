@@ -1,6 +1,6 @@
 import { Injectable, inject } from '@angular/core';
 import { ApiRequestService } from './api-request.service';
-import type { JobStartResponse } from '../types/jobs';
+import type { JobStartResponse } from '../types/generated/xreport/types.gen';
 
 @Injectable({ providedIn: 'root' })
 export class CheckpointExchangeApiService {

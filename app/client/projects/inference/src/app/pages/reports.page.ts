@@ -3,6 +3,7 @@ import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { FormsModule } from '@angular/forms';
 import { ActivatedRoute, Router, RouterLink } from '@angular/router';
 import { InferenceApiService } from '@xreport/shared/app/services/inference-api.service';
+import { formatDate, formatDuration, modelLabel, spaced } from '../common/report-format';
 import type {
   InferenceHistorySort,
   InferenceHistoryStatus,
@@ -10,7 +11,6 @@ import type {
 } from '@xreport/shared/app/types/inferenceApi';
 
 @Component({
-  standalone: true,
   selector: 'app-reports-page',
   imports: [FormsModule, RouterLink],
   template: `
@@ -62,7 +62,7 @@ import type {
             @for (item of items(); track item.request_id) {
               <a class="report-card" [routerLink]="['/reports', item.request_id]">
                 <div class="report-card-heading">
-                  <div><strong>{{ modelLabel(item) }}</strong><span>{{ formatDate(item.date) }}</span></div>
+                  <div><strong>{{ modelLabel(item.model_ref) }}</strong><span>{{ formatDate(item.date) }}</span></div>
                   <span class="history-status" [class]="'history-status history-status-' + item.status">{{ pretty(item.status) }}</span>
                 </div>
                 <div class="report-card-meta">
@@ -92,6 +92,10 @@ import type {
   styleUrl: '../styles/ReportsPage.css',
 })
 export class ReportsPage {
+  readonly modelLabel = modelLabel;
+  readonly formatDate = formatDate;
+  readonly duration = formatDuration;
+  readonly pretty = spaced;
   private readonly api = inject(InferenceApiService);
   private readonly route = inject(ActivatedRoute);
   private readonly router = inject(Router);
@@ -194,24 +198,6 @@ export class ReportsPage {
       },
       replaceUrl: true,
     });
-  }
-
-  modelLabel(item: InferenceHistorySummary): string {
-    return item.model_ref.includes(':') ? item.model_ref.split(':').slice(1).join(':') : item.model_ref;
-  }
-
-  formatDate(value: string | null | undefined): string {
-    if (!value) return 'Date not recorded';
-    const parsed = new Date(value.includes('T') ? value : `${value.replace(' ', 'T')}Z`);
-    return Number.isNaN(parsed.valueOf()) ? value : parsed.toLocaleString();
-  }
-
-  duration(value: number | null | undefined): string {
-    return value === null || value === undefined ? 'Not recorded' : `${value.toFixed(1)} s`;
-  }
-
-  pretty(value: string): string {
-    return value.replaceAll('_', ' ');
   }
 
   isEdited(report: InferenceHistorySummary['reports'][number]): boolean {

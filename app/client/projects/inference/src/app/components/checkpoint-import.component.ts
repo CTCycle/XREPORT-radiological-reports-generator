@@ -3,13 +3,12 @@ import { Component, DestroyRef, EventEmitter, Input, Output, inject, signal } fr
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { FormsModule } from '@angular/forms';
 import { CheckpointExchangeApiService } from '@xreport/shared/app/services/checkpoint-exchange-api.service';
-import { JobPollingService } from '@xreport/shared/app/services/job-polling.service';
+import { isTerminalStatus, JobPollingService } from '@xreport/shared/app/services/job-polling.service';
 import { JobsApiService } from '@xreport/shared/app/services/jobs-api.service';
-import type { JobStatusResponse } from '@xreport/shared/app/types/jobs';
+import type { JobStatusResponse } from '@xreport/shared/app/types/generated/xreport/types.gen';
 import { ModalFocusDirective } from '@xreport/shared/app/components/modal-focus.directive';
 
 @Component({
-  standalone: true,
   selector: 'app-checkpoint-import',
   imports: [CommonModule, FormsModule, ModalFocusDirective],
   template: `
@@ -118,7 +117,7 @@ export class CheckpointImportComponent {
 
   private onStatus(status: JobStatusResponse): void {
     this.progress.set(status.progress ?? 0);
-    if (!['completed', 'failed', 'cancelled'].includes(status.status)) return;
+    if (!isTerminalStatus(status.status)) return;
     this.busy.set(false);
     this.jobId = null;
     if (status.status === 'cancelled') {

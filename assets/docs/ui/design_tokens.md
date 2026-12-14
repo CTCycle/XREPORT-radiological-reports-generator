@@ -72,13 +72,10 @@ Accent and semantic tokens:
 - `--accent-color`
 - `--accent-color-strong`
 - `--accent-fill`
-- `--link-color`
 - `--link-hover`
 - `--success-color`
 - `--warning-color`
 - `--error-color`
-- `--success-bg`
-- `--warning-bg`
 - `--error-bg`
 - `--disabled-bg`
 - `--disabled-text`
@@ -107,7 +104,7 @@ Accessibility rule:
 
 - The resolved theme is applied to the root HTML element as `data-theme="light"` or `data-theme="dark"`.
 - Theme preferences are `light`, `dark`, or `system`; the default preference is `system`.
-- The selected preference is stored locally under `theme-preference`. The resolved theme is never stored as the preference, so `system` continues following the OS.
+- The selected preference is saved by the backend settings API as `theme_preference`; the pre-paint script only follows the OS scheme until it loads. The resolved theme is never stored as the preference, so `system` continues following the OS.
 - `color-scheme`, native controls, the browser theme color, overlays, status states, charts, and form surfaces must consume the active token palette.
 - Component styles should use semantic variables instead of duplicating light or dark color literals.
 - Intentional media-viewer stages may use `--media-bg`; all surrounding controls and overlays must remain tokenized.

@@ -7,12 +7,12 @@ import { lucideAlertCircle, lucideBarChart2, lucideCheckCircle, lucideDatabase, 
 import { DatasetApiService } from '../services/dataset-api.service';
 import { ValidationApiService } from '../services/validation-api.service';
 import { StudioStateService } from '../services/studio-state.service';
-import { JobPollingService } from '@xreport/shared/app/services/job-polling.service';
+import { isTerminalStatus, JobPollingService } from '@xreport/shared/app/services/job-polling.service';
 import { JobsApiService } from '@xreport/shared/app/services/jobs-api.service';
 import type { DatasetInfo } from '../types/trainingApi';
 import type { DatasetProcessingConfig } from '../types/studioState';
 import type { ValidationWizardConfirmPayload } from '../types/validationWizard';
-import type { JobLifecycleStatus } from '@xreport/shared/app/types/jobs';
+import type { JobStatusResponse } from '@xreport/shared/app/types/generated/studio/types.gen';
 import { ImageViewerComponent } from '../components/image-viewer.component';
 import { TokenizerSelectorComponent } from '../components/tokenizer-selector.component';
 import { ValidationReportModalComponent } from '../components/validation-report-modal.component';
@@ -20,10 +20,9 @@ import { ValidationWizardComponent } from '../components/validation-wizard.compo
 import { FeatureTipComponent } from '@xreport/shared/app/components/feature-tip.component';
 import { HelpPopoverComponent } from '@xreport/shared/app/components/help-popover.component';
 
-interface StoredValidationJob { jobId: string; status?: JobLifecycleStatus; progress?: number; metrics: string[]; sampleSize: number; pollInterval: number; }
+interface StoredValidationJob { jobId: string; status?: JobStatusResponse['status']; progress?: number; metrics: string[]; sampleSize: number; pollInterval: number; }
 
 @Component({
-  standalone: true,
   selector: 'app-dataset-page',
   imports: [CommonModule, FormsModule, NgIcon, ImageViewerComponent, TokenizerSelectorComponent, ValidationReportModalComponent, ValidationWizardComponent, FeatureTipComponent, HelpPopoverComponent],
   providers: [provideIcons({ lucideAlertCircle, lucideBarChart2, lucideCheckCircle, lucideDatabase, lucideEye, lucideFileSpreadsheet, lucideFolderUp, lucideLoaderCircle, lucideRefreshCw, lucideSliders, lucideTrash2 })],
@@ -73,7 +72,7 @@ export class DatasetPage {
   private async selectFolderPath(path: string) { const result = await this.api.validateImagePath(path); this.appState.updateDataset((state) => ({ ...state, imageFolderPath: path, imageFolderName: path.split(/[\\/]/).filter(Boolean).pop() ?? path, imageValidation: result.result, uploadError: result.error })); }
   async loadDataset(confirmUnmatched = false) { const current = this.state(); if (!current.imageValidation?.valid) { this.appState.updateDataset((state) => ({ ...state, uploadError: 'Please select an image folder first' })); return; } if (!current.datasetUpload?.success) { this.appState.updateDataset((state) => ({ ...state, uploadError: 'Please upload a dataset file first' })); return; } this.appState.updateDataset((state) => ({ ...state, isLoading: true, loadProgress: { percent: 0, phase: 'Starting' }, uploadError: null })); const started = await this.api.loadDataset({ upload_id: current.datasetUpload.upload_id, image_folder_path: current.imageFolderPath, sample_size: current.config.sampleSize, confirm_unmatched: confirmUnmatched }); if (!started.result) { this.appState.updateDataset((state) => ({ ...state, isLoading: false, loadProgress: null, uploadError: started.error })); return; } this.polling.poll((jobId) => this.jobsApi.get(jobId), started.result.job_id, (started.result.poll_interval ?? 1)).pipe(takeUntilDestroyed(this.destroyRef)).subscribe((status) => { if (['pending', 'running'].includes(status.status)) { this.appState.updateDataset((state) => ({ ...state, loadProgress: { percent: Math.round(status.progress ?? 0), phase: String(status.result?.['phase'] ?? 'Loading') } })); return; } const loaded = status.status === 'completed' ? this.api.parseLoadDatasetResponse(status.result ?? {}) : null; this.appState.updateDataset((state) => ({ ...state, loadResult: loaded, isLoading: false, loadProgress: null, uploadError: status.status === 'completed' ? null : status.error ?? 'Dataset loading failed' })); if (loaded?.success) void this.refresh(); }); }
   async confirmPartialLoad() { await this.loadDataset(true); }
-  async buildDataset() { const current = this.state(); const datasetName = current.selectedDatasets[0]; if (!datasetName || current.selectedDatasets.length !== 1) { this.appState.updateDataset((state) => ({ ...state, uploadError: 'Select exactly one dataset to process.' })); return; } this.appState.updateDataset((state) => ({ ...state, isProcessing: true, uploadError: null })); const started = await this.api.processDataset({ dataset_name: datasetName, custom_name: current.config.datasetName || undefined, sample_size: current.config.sampleSize, validation_size: current.config.validationSize, tokenizer: current.config.tokenizer, max_report_size: current.config.maxReportSize }); if (!started.result) { this.appState.updateDataset((state) => ({ ...state, isProcessing: false, uploadError: started.error })); return; } this.polling.poll((jobId) => this.jobsApi.get(jobId), started.result.job_id, (started.result.poll_interval ?? 1)).pipe(takeUntilDestroyed(this.destroyRef)).subscribe((status) => { if (['completed', 'failed', 'cancelled'].includes(status.status)) { this.appState.updateDataset((state) => ({ ...state, isProcessing: false, uploadError: status.status === 'completed' ? null : status.error ?? 'Processing failed' })); if (status.status === 'completed') { const parsed = this.api.parseProcessDatasetResponse(status.result ?? {}); this.appState.updateDataset((state) => ({ ...state, processingResult: parsed })); void this.refresh(); } } }); }
+  async buildDataset() { const current = this.state(); const datasetName = current.selectedDatasets[0]; if (!datasetName || current.selectedDatasets.length !== 1) { this.appState.updateDataset((state) => ({ ...state, uploadError: 'Select exactly one dataset to process.' })); return; } this.appState.updateDataset((state) => ({ ...state, isProcessing: true, uploadError: null })); const started = await this.api.processDataset({ dataset_name: datasetName, custom_name: current.config.datasetName || undefined, sample_size: current.config.sampleSize, validation_size: current.config.validationSize, tokenizer: current.config.tokenizer, max_report_size: current.config.maxReportSize }); if (!started.result) { this.appState.updateDataset((state) => ({ ...state, isProcessing: false, uploadError: started.error })); return; } this.polling.poll((jobId) => this.jobsApi.get(jobId), started.result.job_id, (started.result.poll_interval ?? 1)).pipe(takeUntilDestroyed(this.destroyRef)).subscribe((status) => { if (isTerminalStatus(status.status)) { this.appState.updateDataset((state) => ({ ...state, isProcessing: false, uploadError: status.status === 'completed' ? null : status.error ?? 'Processing failed' })); if (status.status === 'completed') { const parsed = this.api.parseProcessDatasetResponse(status.result ?? {}); this.appState.updateDataset((state) => ({ ...state, processingResult: parsed })); void this.refresh(); } } }); }
   async deleteDataset(name: string) { if (!confirm(`Delete dataset ${name}?`)) return; const result = await this.api.deleteDataset(name); if (!result.result?.success) this.appState.updateDataset((state) => ({ ...state, uploadError: result.error ?? result.result?.message ?? 'Failed to delete dataset' })); await this.refresh(); }
   private reconcileDatasetNames(names: { datasets: DatasetInfo[]; count: number }) { const available = new Set(names.datasets.map((dataset) => dataset.name)); this.appState.updateDataset((state) => ({ ...state, datasetNames: names, selectedDatasets: state.selectedDatasets.filter((name) => available.has(name)) })); if (this.viewerDataset() && !available.has(this.viewerDataset()!)) this.closeViewer(); if (this.validationWizardDataset() && !available.has(this.validationWizardDataset()!.name)) { this.validationWizardDataset.set(null); this.validationWizardOpen.set(false); } if (this.reportDataset() && !available.has(this.reportDataset()!.name)) { this.reportDataset.set(null); this.reportOpen.set(false); } }
   openViewer(datasetName: string) { this.viewerDataset.set(datasetName); }
@@ -93,16 +92,16 @@ export class DatasetPage {
   async openReport(dataset: DatasetInfo) {
     this.reportDataset.set(dataset); this.reportOpen.set(true); this.reportError.set(null); this.reportProgress.set(null); this.reportStatus.set(null); this.reportLoading.set(false);
     const active = this.validationJobs()[dataset.name];
-    if (active && active.status !== 'completed' && active.status !== 'failed' && active.status !== 'cancelled') { this.reportLoading.set(true); this.reportProgress.set(active.progress ?? 0); this.reportStatus.set(active.status ?? 'running'); this.pollValidationJob(dataset.name, active); return; }
+    if (active && !isTerminalStatus(active.status)) { this.reportLoading.set(true); this.reportProgress.set(active.progress ?? 0); this.reportStatus.set(active.status ?? 'running'); this.pollValidationJob(dataset.name, active); return; }
     this.reportRefresh.update((value) => value + 1);
   }
   private pollValidationJob(datasetName: string, job: StoredValidationJob) {
     this.polling.poll((jobId) => this.jobsApi.get(jobId), job.jobId, job.pollInterval).pipe(takeUntilDestroyed(this.destroyRef)).subscribe((status) => {
       const next = { ...job, status: status.status, progress: status.progress };
       this.validationJobs.update((jobs) => ({ ...jobs, [datasetName]: next }));
-      if (this.reportDataset()?.name === datasetName) { this.reportProgress.set(status.progress ?? 0); this.reportStatus.set(status.status); this.reportLoading.set(!['completed', 'failed', 'cancelled'].includes(status.status)); }
+      if (this.reportDataset()?.name === datasetName) { this.reportProgress.set(status.progress ?? 0); this.reportStatus.set(status.status); this.reportLoading.set(!isTerminalStatus(status.status)); }
       if (status.status === 'completed') { void this.refresh(); if (this.reportDataset()?.name === datasetName) { this.reportLoading.set(false); this.reportRefresh.update((value) => value + 1); } }
-      if (status.status !== 'completed' && ['failed', 'cancelled'].includes(status.status) && this.reportDataset()?.name === datasetName) { this.reportLoading.set(false); this.reportError.set(status.error ?? `Validation ${status.status}`); }
+      if (['failed', 'cancelled'].includes(status.status) && this.reportDataset()?.name === datasetName) { this.reportLoading.set(false); this.reportError.set(status.error ?? `Validation ${status.status}`); }
     });
   }
 }

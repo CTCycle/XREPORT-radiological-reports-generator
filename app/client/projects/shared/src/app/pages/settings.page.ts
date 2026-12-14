@@ -2,7 +2,7 @@ import { CommonModule } from '@angular/common';
 import { Component, computed, EventEmitter, HostListener, inject, Input, OnDestroy, OnInit, Output, signal } from '@angular/core';
 import { FormsModule } from '@angular/forms';
 import type { Subscription } from 'rxjs';
-import { JobPollingService } from '../services/job-polling.service';
+import { isTerminalStatus, JobPollingService } from '../services/job-polling.service';
 import { JobsApiService } from '../services/jobs-api.service';
 import { SettingsApiService } from '../services/settings-api.service';
 import { ThemeService } from '../services/theme.service';
@@ -548,7 +548,7 @@ export class SettingsPage implements OnInit, OnDestroy {
       this.storageProgress.set(status.progress ?? 0);
       const lifecycle = status.result?.['lifecycle'] as { message?: string } | undefined;
       if (lifecycle?.message) this.storageProgressMessage.set(lifecycle.message);
-      if (!['completed', 'failed', 'cancelled'].includes(status.status)) return;
+      if (!isTerminalStatus(status.status)) return;
       this.storageBusy.set(false);
       if (status.status !== 'completed') this.storageActionError.set(status.error ?? 'Moving the data did not complete. The current location is unchanged.');
       else this.storageValidation.set(null);
@@ -715,8 +715,7 @@ export class SettingsPage implements OnInit, OnDestroy {
     const active = status.active;
     if (!active || status.state !== 'ready' || !status.connected || !status.schema_ready) return true;
     const candidate = this.configurationDraft(active);
-    const withoutSecret = (value: DatabaseConfigurationDraft) => ({ ...value, password: null });
-    return JSON.stringify(withoutSecret(draft)) !== JSON.stringify(withoutSecret(candidate));
+    return JSON.stringify({ ...draft, password: null }) !== JSON.stringify({ ...candidate, password: null });
   }
 
   async testDatabaseConnection(): Promise<void> {

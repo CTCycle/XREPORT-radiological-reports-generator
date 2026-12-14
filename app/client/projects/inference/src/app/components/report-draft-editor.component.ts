@@ -5,7 +5,6 @@ import { SECTION_LABELS } from '@xreport/shared/app/common/report-sections';
 import type { OutputSection } from '@xreport/shared/app/types/inferenceApi';
 
 @Component({
-  standalone: true,
   selector: 'app-report-draft-editor',
   imports: [FormsModule],
   template: `

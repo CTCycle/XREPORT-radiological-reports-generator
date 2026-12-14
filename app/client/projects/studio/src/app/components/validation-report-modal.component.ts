@@ -7,7 +7,6 @@ import { ValidationStatisticsComponent } from './validation-statistics.component
 type ReportStatus = 'pending' | 'running' | 'completed' | 'failed' | 'cancelled' | null | undefined;
 
 @Component({
-  standalone: true,
   selector: 'app-validation-report-modal',
   imports: [NgIcon, ModalFocusDirective, ValidationStatisticsComponent],
   providers: [provideIcons({ lucideLoaderCircle, lucideX })],

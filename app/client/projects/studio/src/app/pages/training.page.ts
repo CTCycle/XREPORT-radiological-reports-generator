@@ -12,7 +12,7 @@ import { ModelArchitectureApiService } from '../services/model-architecture-api.
 import type { ArchitecturePreset } from '../types/modelArchitectureApi';
 import { ValidationApiService } from '../services/validation-api.service';
 import { StudioStateService } from '../services/studio-state.service';
-import { JobPollingService } from '@xreport/shared/app/services/job-polling.service';
+import { isTerminalStatus, JobPollingService } from '@xreport/shared/app/services/job-polling.service';
 import { JobsApiService } from '@xreport/shared/app/services/jobs-api.service';
 import type { CheckpointInfo, DatasetInfo, StartTrainingConfig } from '../types/trainingApi';
 import type { CheckpointEvaluationReport } from '../types/validationApi';
@@ -27,7 +27,6 @@ import { HelpPopoverComponent } from '@xreport/shared/app/components/help-popove
 
 type TrainingCheckpoint = Omit<CheckpointInfo, 'epochs' | 'loss' | 'val_loss'> & { epochs: number; loss: number; val_loss: number };
 @Component({
-  standalone: true,
   selector: 'app-training-page',
   imports: [CommonModule, ReactiveFormsModule, NgIcon, CheckpointExportComponent, CheckpointEvaluationReportModalComponent, EvaluationWizardComponent, ModalFocusDirective, NewTrainingWizardComponent, TrainingDashboardComponent, HelpPopoverComponent],
   providers: [provideIcons({ lucideActivity, lucideBarChart2, lucideCheck, lucideChevronDown, lucideChevronUp, lucideCopy, lucideInfo, lucidePlay, lucideRefreshCw, lucideRotateCcw, lucideShare2, lucideTrash2, lucideX })],
@@ -124,7 +123,7 @@ export class TrainingPage {
         const current = this.state().dashboardState;
         const dashboardUpdate: Partial<TrainingDashboardState> = {
           sessionStatus: status.status,
-          isTraining: !['completed', 'failed', 'cancelled'].includes(status.status),
+          isTraining: !isTerminalStatus(status.status),
           currentEpoch: readNumber(result['current_epoch']) ?? current.currentEpoch,
           totalEpochs: readNumber(result['total_epochs']) ?? current.totalEpochs,
           loss: readNumber(result['loss']) ?? current.loss,
@@ -147,7 +146,7 @@ export class TrainingPage {
         this.appState.updateDashboard(dashboardUpdate);
       }
       if (!result) this.appState.updateDashboard({ sessionStatus: status.status });
-      if (['completed', 'failed', 'cancelled'].includes(status.status)) {
+      if (isTerminalStatus(status.status)) {
         const terminalMessage = status.status === 'completed'
           ? 'Training completed successfully.'
           : status.status === 'cancelled'
@@ -166,7 +165,7 @@ export class TrainingPage {
   closeEvaluationWizard() { this.evaluationOpen.set(false); this.evaluationCheckpoint.set(null); }
   async openEvaluationReport(checkpoint: CheckpointInfo) { if (!checkpoint) return; this.evaluationReportCheckpoint.set(checkpoint); this.evaluationReport.set(null); this.evaluationReportError.set(null); this.evaluationReportProgress.set(null); this.evaluationReportLoading.set(true); this.evaluationReportOpen.set(true); const report = await this.validationApi.getCheckpointEvaluationReport(checkpoint.name); this.evaluationReportLoading.set(false); if (report.result) this.evaluationReport.set(report.result); else this.evaluationReportError.set(report.error ?? 'No evaluation report is available for this checkpoint.'); }
   closeEvaluationReport() { this.evaluationReportOpen.set(false); this.evaluationReportCheckpoint.set(null); }
-  async runEvaluation(payload: EvaluationWizardConfirmPayload) { const checkpoint = this.evaluationCheckpoint(); if (!checkpoint) return; const metricConfigsForApi = Object.fromEntries(Object.entries(payload.metricConfigs).map(([key, value]) => [key, { data_fraction: value.dataFraction }])); this.closeEvaluationWizard(); this.evaluationReportCheckpoint.set(checkpoint); this.evaluationReport.set({ checkpoint: checkpoint.name, metrics: payload.metrics, metric_configs: metricConfigsForApi }); this.evaluationReportError.set(null); this.evaluationReportProgress.set(0); this.evaluationReportLoading.set(true); this.evaluationReportOpen.set(true); const started = await this.validationApi.evaluateCheckpoint(checkpoint.name, payload.metrics, 10, metricConfigsForApi); if (!started.result) { this.evaluationReportLoading.set(false); this.evaluationReportError.set(started.error ?? 'Failed to start evaluation job'); return; } this.polling.poll((jobId) => this.jobsApi.get(jobId), started.result.job_id, (started.result.poll_interval ?? 1)).pipe(takeUntilDestroyed(this.destroyRef)).subscribe(async (status) => { if (!['completed', 'failed', 'cancelled'].includes(status.status)) { this.evaluationReportProgress.set(status.progress ?? 0); return; } this.evaluationReportProgress.set(status.progress ?? 100); this.evaluationReportLoading.set(false); if (status.status !== 'completed') { this.evaluationReportError.set(status.error ?? `Evaluation ${status.status}`); return; } const report = await this.validationApi.getCheckpointEvaluationReport(checkpoint.name); if (report.result) this.evaluationReport.set(report.result); else this.evaluationReportError.set(report.error ?? 'Failed to load evaluation report'); }); }
+  async runEvaluation(payload: EvaluationWizardConfirmPayload) { const checkpoint = this.evaluationCheckpoint(); if (!checkpoint) return; const metricConfigsForApi = Object.fromEntries(Object.entries(payload.metricConfigs).map(([key, value]) => [key, { data_fraction: value.dataFraction }])); this.closeEvaluationWizard(); this.evaluationReportCheckpoint.set(checkpoint); this.evaluationReport.set({ checkpoint: checkpoint.name, metrics: payload.metrics, metric_configs: metricConfigsForApi }); this.evaluationReportError.set(null); this.evaluationReportProgress.set(0); this.evaluationReportLoading.set(true); this.evaluationReportOpen.set(true); const started = await this.validationApi.evaluateCheckpoint(checkpoint.name, payload.metrics, 10, metricConfigsForApi); if (!started.result) { this.evaluationReportLoading.set(false); this.evaluationReportError.set(started.error ?? 'Failed to start evaluation job'); return; } this.polling.poll((jobId) => this.jobsApi.get(jobId), started.result.job_id, (started.result.poll_interval ?? 1)).pipe(takeUntilDestroyed(this.destroyRef)).subscribe(async (status) => { if (!isTerminalStatus(status.status)) { this.evaluationReportProgress.set(status.progress ?? 0); return; } this.evaluationReportProgress.set(status.progress ?? 100); this.evaluationReportLoading.set(false); if (status.status !== 'completed') { this.evaluationReportError.set(status.error ?? `Evaluation ${status.status}`); return; } const report = await this.validationApi.getCheckpointEvaluationReport(checkpoint.name); if (report.result) this.evaluationReport.set(report.result); else this.evaluationReportError.set(report.error ?? 'Failed to load evaluation report'); }); }
 
   private async restoreActiveTraining(): Promise<void> {
     const response = await this.jobsApi.list('training');

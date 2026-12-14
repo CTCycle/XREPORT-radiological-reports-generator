@@ -10,7 +10,7 @@ import type {
   StorageStatus,
   StorageValidation,
 } from '../types/settingsApi';
-import type { JobStartResponse } from '../types/jobs';
+import type { JobStartResponse } from '../types/generated/xreport/types.gen';
 import { ApiRequestService } from './api-request.service';
 
 @Injectable({ providedIn: 'root' })

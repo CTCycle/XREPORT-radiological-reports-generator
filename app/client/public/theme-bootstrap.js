@@ -1,25 +1,10 @@
 (() => {
-  const key = 'theme-preference';
-  const isPreference = (value) => value === 'light' || value === 'dark' || value === 'system';
-  let preference = 'system';
-
+  // Pre-paint only: the saved preference is applied once settings load from the backend.
+  let resolved = 'light';
   try {
-    const stored = window.localStorage.getItem(key);
-    if (isPreference(stored)) preference = stored;
+    if (window.matchMedia?.('(prefers-color-scheme: dark)').matches) resolved = 'dark';
   } catch {
-    // Continue with the system preference when storage is unavailable.
-  }
-
-  let resolved = preference;
-  if (resolved === 'system') {
-    try {
-      resolved = typeof window.matchMedia === 'function'
-        && window.matchMedia('(prefers-color-scheme: dark)').matches
-        ? 'dark'
-        : 'light';
-    } catch {
-      resolved = 'light';
-    }
+    // Keep the light default.
   }
 
   document.documentElement.dataset.theme = resolved;

@@ -31,64 +31,61 @@ interface ScrollPosition {
 export type TourCloseReason = 'skipped' | 'completed';
 
 @Component({
-  standalone: true,
   selector: 'app-guided-tour',
   imports: [NgIcon, ModalFocusDirective],
   providers: [provideIcons({ lucideChevronLeft, lucideChevronRight, lucideX })],
   template: `
-    @if (open) {
-      <div class="guided-tour-backdrop" role="presentation" (click)="skip()">
-        @if (targetRect(); as rect) {
-          <div class="guided-tour-shade guided-tour-shade-top" [style.height.px]="rect.top > 6 ? rect.top - 6 : 0"></div>
-          <div class="guided-tour-shade guided-tour-shade-left" [style.top.px]="rect.top - 6" [style.width.px]="rect.left > 6 ? rect.left - 6 : 0" [style.height.px]="rect.height + 12"></div>
-          <div class="guided-tour-shade guided-tour-shade-right" [style.top.px]="rect.top - 6" [style.left.px]="rect.left + rect.width + 6" [style.height.px]="rect.height + 12"></div>
-          <div class="guided-tour-shade guided-tour-shade-bottom" [style.top.px]="rect.top + rect.height + 6"></div>
-          <div
-            class="guided-tour-spotlight"
-            aria-hidden="true"
-            [style.top.px]="rect.top - 6"
-            [style.left.px]="rect.left - 6"
-            [style.width.px]="rect.width + 12"
-            [style.height.px]="rect.height + 12"
-          ></div>
-        }
+    <div class="guided-tour-backdrop" role="presentation" (click)="skip()">
+      @if (targetRect(); as rect) {
+        <div class="guided-tour-shade guided-tour-shade-top" [style.height.px]="rect.top > 6 ? rect.top - 6 : 0"></div>
+        <div class="guided-tour-shade guided-tour-shade-left" [style.top.px]="rect.top - 6" [style.width.px]="rect.left > 6 ? rect.left - 6 : 0" [style.height.px]="rect.height + 12"></div>
+        <div class="guided-tour-shade guided-tour-shade-right" [style.top.px]="rect.top - 6" [style.left.px]="rect.left + rect.width + 6" [style.height.px]="rect.height + 12"></div>
+        <div class="guided-tour-shade guided-tour-shade-bottom" [style.top.px]="rect.top + rect.height + 6"></div>
+        <div
+          class="guided-tour-spotlight"
+          aria-hidden="true"
+          [style.top.px]="rect.top - 6"
+          [style.left.px]="rect.left - 6"
+          [style.width.px]="rect.width + 12"
+          [style.height.px]="rect.height + 12"
+        ></div>
+      }
 
-        <section
-          class="guided-tour-dialog"
-          role="dialog"
-          aria-modal="true"
-          [attr.aria-labelledby]="titleId"
-          [attr.aria-describedby]="bodyId"
-          [style.top.px]="panelPosition().top"
-          [style.left.px]="panelPosition().left"
-          appModalFocus
-          (modalEscape)="skip()"
-          (click)="$event.stopPropagation()"
-        >
-          <header class="guidance-tour-header">
-            <div>
-              <div class="guided-tour-progress" aria-live="polite">Step {{ currentStepIndex() + 1 }} of {{ definition.steps.length }}</div>
-              <h2 [id]="titleId">{{ currentStep().title }}</h2>
-            </div>
-            <button type="button" class="guidance-close-button" aria-label="Close walkthrough" (click)="skip()">
-              <ng-icon name="lucideX" size="17" aria-hidden="true" />
+      <section
+        class="guided-tour-dialog"
+        role="dialog"
+        aria-modal="true"
+        [attr.aria-labelledby]="titleId"
+        [attr.aria-describedby]="bodyId"
+        [style.top.px]="panelPosition().top"
+        [style.left.px]="panelPosition().left"
+        appModalFocus
+        (modalEscape)="skip()"
+        (click)="$event.stopPropagation()"
+      >
+        <header class="guidance-tour-header">
+          <div>
+            <div class="guided-tour-progress" aria-live="polite">Step {{ currentStepIndex() + 1 }} of {{ definition.steps.length }}</div>
+            <h2 [id]="titleId">{{ currentStep().title }}</h2>
+          </div>
+          <button type="button" class="guidance-close-button" aria-label="Close walkthrough" (click)="skip()">
+            <ng-icon name="lucideX" size="17" aria-hidden="true" />
+          </button>
+        </header>
+        <p class="guided-tour-body" [id]="bodyId">{{ currentStep().body }}</p>
+        <footer class="guidance-tour-footer">
+          <div class="guided-tour-navigation">
+            <button type="button" class="guidance-button" [disabled]="currentStepIndex() === 0" (click)="back()">
+              <ng-icon name="lucideChevronLeft" size="15" aria-hidden="true" />Back
             </button>
-          </header>
-          <p class="guided-tour-body" [id]="bodyId">{{ currentStep().body }}</p>
-          <footer class="guidance-tour-footer">
-            <div class="guided-tour-navigation">
-              <button type="button" class="guidance-button" [disabled]="currentStepIndex() === 0" (click)="back()">
-                <ng-icon name="lucideChevronLeft" size="15" aria-hidden="true" />Back
-              </button>
-              <button type="button" class="guidance-button guidance-button-primary" (click)="next()">
-                {{ currentStepIndex() === definition.steps.length - 1 ? 'Finish' : 'Next' }}
-                @if (currentStepIndex() < definition.steps.length - 1) { <ng-icon name="lucideChevronRight" size="15" aria-hidden="true" /> }
-              </button>
-            </div>
-          </footer>
-        </section>
-      </div>
-    }
+            <button type="button" class="guidance-button guidance-button-primary" (click)="next()">
+              {{ currentStepIndex() === definition.steps.length - 1 ? 'Finish' : 'Next' }}
+              @if (currentStepIndex() < definition.steps.length - 1) { <ng-icon name="lucideChevronRight" size="15" aria-hidden="true" /> }
+            </button>
+          </div>
+        </footer>
+      </section>
+    </div>
   `,
   styleUrl: '../styles/Guidance.css',
 })
@@ -102,11 +99,10 @@ export class GuidedTourComponent implements AfterViewInit, OnChanges, OnDestroy 
   private initialScrollPosition: ScrollPosition | null = null;
   private scrollPositionRestored = false;
   private readonly viewportHandler = () => {
-    if (this.open) this.measureTarget();
+    this.measureTarget();
   };
 
   @Input({ required: true }) definition!: GuidanceDefinition;
-  @Input() open = false;
   @Output() readonly closed = new EventEmitter<TourCloseReason>();
 
   readonly currentStepIndex = signal(0);
@@ -117,7 +113,6 @@ export class GuidedTourComponent implements AfterViewInit, OnChanges, OnDestroy 
 
   constructor() {
     this.router.events.pipe(filter((event): event is NavigationEnd => event instanceof NavigationEnd), takeUntilDestroyed(this.destroyRef)).subscribe((event) => {
-      if (!this.open) return;
       if (!this.isRouteAllowed(event.urlAfterRedirects)) {
         this.skip();
         return;
@@ -130,11 +125,11 @@ export class GuidedTourComponent implements AfterViewInit, OnChanges, OnDestroy 
     this.captureScrollPosition();
     window.addEventListener('resize', this.viewportHandler, { passive: true });
     window.addEventListener('scroll', this.viewportHandler, { passive: true, capture: true });
-    if (this.open) this.scheduleLayout();
+    this.scheduleLayout();
   }
 
   ngOnChanges(changes: SimpleChanges): void {
-    if (changes['open']?.currentValue === true || changes['definition']) {
+    if (changes['definition']) {
       this.currentStepIndex.set(0);
       this.scheduleLayout();
     }
@@ -175,10 +170,8 @@ export class GuidedTourComponent implements AfterViewInit, OnChanges, OnDestroy 
   }
 
   private scheduleLayout(): void {
-    if (!this.open) return;
     if (this.layoutTimer) clearTimeout(this.layoutTimer);
     queueMicrotask(() => {
-      if (!this.open) return;
       this.scrollTargetIntoView();
       this.measureTarget();
       this.layoutTimer = setTimeout(() => this.measureTarget(), 140);
@@ -256,7 +249,6 @@ export class GuidedTourComponent implements AfterViewInit, OnChanges, OnDestroy 
   }
 
   private measureTarget(): void {
-    if (!this.open) return;
     const target = this.targetElement();
     if (!target) {
       this.targetRect.set(null);

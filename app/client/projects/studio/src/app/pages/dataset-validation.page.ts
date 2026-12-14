@@ -6,14 +6,13 @@ import { ActivatedRoute, Router } from '@angular/router';
 import { NgIcon, provideIcons } from '@ng-icons/core';
 import { lucideArrowLeft, lucideLoaderCircle, lucidePlay, lucideSettings } from '@ng-icons/lucide';
 import { ValidationApiService } from '../services/validation-api.service';
-import { JobPollingService } from '@xreport/shared/app/services/job-polling.service';
+import { isTerminalStatus, JobPollingService } from '@xreport/shared/app/services/job-polling.service';
 import { JobsApiService } from '@xreport/shared/app/services/jobs-api.service';
 import { TokenizerSelectorComponent } from '../components/tokenizer-selector.component';
 import { HelpPopoverComponent } from '@xreport/shared/app/components/help-popover.component';
 import { ValidationStatisticsComponent } from '../components/validation-statistics.component';
 
 @Component({
-  standalone: true,
   selector: 'app-dataset-validation-page',
   imports: [CommonModule, ReactiveFormsModule, NgIcon, HelpPopoverComponent, ValidationStatisticsComponent, TokenizerSelectorComponent],
   providers: [provideIcons({ lucideArrowLeft, lucideLoaderCircle, lucidePlay, lucideSettings })],
@@ -94,7 +93,7 @@ export class DatasetValidationPage {
     if (!started.result) { this.isValidating.set(false); this.validationError.set(started.error ?? 'Failed to start validation job'); return; }
     this.polling.poll((jobId) => this.jobsApi.get(jobId), started.result.job_id, started.result.poll_interval ?? 1).pipe(takeUntilDestroyed(this.destroyRef)).subscribe((status) => {
       this.progress.set(status.progress ?? 0);
-      if (!['completed', 'failed', 'cancelled'].includes(status.status)) return;
+      if (!isTerminalStatus(status.status)) return;
       this.isValidating.set(false);
       if (status.status === 'completed') this.statisticsRefresh.update((value) => value + 1);
       else this.validationError.set(status.error ?? `Validation ${status.status}`);

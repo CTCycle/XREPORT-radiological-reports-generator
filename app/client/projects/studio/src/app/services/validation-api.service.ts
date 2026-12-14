@@ -8,7 +8,7 @@ import type {
   ValidationRequest,
   ValidationRunList,
 } from '../types/validationApi';
-import { JobStartResponse } from '@xreport/shared/app/types/jobs';
+import { JobStartResponse } from '@xreport/shared/app/types/generated/studio/types.gen';
 import { ApiRequestService } from '@xreport/shared/app/services/api-request.service';
 
 @Injectable({ providedIn: 'root' })

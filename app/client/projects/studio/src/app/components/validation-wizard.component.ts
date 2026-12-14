@@ -14,7 +14,6 @@ const METRICS: { id: ValidationMetric; name: string; description: string }[] = [
 ];
 
 @Component({
-  standalone: true,
   selector: 'app-validation-wizard',
   imports: [ReactiveFormsModule, NgIcon, ModalFocusDirective, TokenizerSelectorComponent],
   providers: [provideIcons({ lucideX })],

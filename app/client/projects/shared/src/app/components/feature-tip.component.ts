@@ -4,7 +4,6 @@ import { lucideInfo, lucideX } from '@ng-icons/lucide';
 import { GuidanceService } from '../services/guidance.service';
 
 @Component({
-  standalone: true,
   selector: 'app-feature-tip',
   imports: [NgIcon],
   providers: [provideIcons({ lucideInfo, lucideX })],

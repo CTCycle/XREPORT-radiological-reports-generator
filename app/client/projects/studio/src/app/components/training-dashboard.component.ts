@@ -58,7 +58,6 @@ function compact(value: number): string {
 }
 
 @Component({
-  standalone: true,
   selector: 'app-training-dashboard',
   imports: [CommonModule, NgIcon],
   providers: [provideIcons({ lucideActivity, lucideChevronDown, lucideChevronRight, lucideClock, lucideSquare, lucideTarget, lucideTrendingDown })],

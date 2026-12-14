@@ -4,7 +4,6 @@ import { TokenizerApiService } from '../services/tokenizer-api.service';
 import { TokenizerSelectorComponent } from './tokenizer-selector.component';
 
 @Component({
-  standalone: true,
   imports: [TokenizerSelectorComponent],
   template: '<app-tokenizer-selector [value]="value" (valueChange)="value = $event" (compatibleChange)="compatible = $event" />',
 })

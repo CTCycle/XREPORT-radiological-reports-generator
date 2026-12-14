@@ -17,7 +17,6 @@
   "projects": {
     "client-angular": {
       "projectType": "application",
-      "schematics": {},
       "root": "projects/inference",
       "sourceRoot": "projects/inference/src",
       "prefix": "app",
@@ -79,9 +78,6 @@
             "proxyConfig": "projects/inference/src/proxy.conf.cjs"
           },
           "configurations": {
-            "production": {
-              "buildTarget": "client-angular:build:production"
-            },
             "development": {
               "buildTarget": "client-angular:build:development"
             }
@@ -107,7 +103,6 @@
     },
     "studio-angular": {
       "projectType": "application",
-      "schematics": {},
       "root": "projects/studio",
       "sourceRoot": "projects/studio/src",
       "prefix": "app",
@@ -170,9 +165,6 @@
             "port": 8013
           },
           "configurations": {
-            "production": {
-              "buildTarget": "studio-angular:build:production"
-            },
             "development": {
               "buildTarget": "studio-angular:build:development"
             }

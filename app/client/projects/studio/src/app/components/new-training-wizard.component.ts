@@ -8,7 +8,6 @@ import type { ArchitecturePreset } from '../types/modelArchitectureApi';
 import { ModalFocusDirective } from '@xreport/shared/app/components/modal-focus.directive';
 
 @Component({
-  standalone: true,
   selector: 'app-new-training-wizard',
   imports: [ReactiveFormsModule, RouterLink, NgIcon, ModalFocusDirective],
   providers: [provideIcons({ lucideActivity, lucideCheck, lucideChevronLeft, lucideChevronRight, lucideCpu, lucideInfo, lucideMonitor, lucidePlay, lucideSettings, lucideX })],

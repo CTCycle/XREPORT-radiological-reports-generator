@@ -4,10 +4,11 @@ export interface OriginalSegment {
 }
 
 const MAX_TOKENS = 4000;
+const tokenize = (text: string) => text.split(/(\s+|[.,;:!?()])/).filter(Boolean);
+const isSpace = (token: string) => /^\s+$/.test(token);
 
 /** Word-level diff that returns the original text split into runs flagged when absent from the current text. */
 export function diffOriginal(original: string, current: string): OriginalSegment[] {
-  const tokenize = (text: string) => text.split(/(\s+|[.,;:!?()])/).filter(Boolean);
   const before = tokenize(original);
   const after = tokenize(current);
   if (!before.length) return [];
@@ -35,7 +36,6 @@ export function diffOriginal(original: string, current: string): OriginalSegment
   }
 
   // Whitespace only counts as changed when it sits between two changed words, so highlights form continuous runs.
-  const isSpace = (token: string) => /^\s+$/.test(token);
   for (let k = 0; k < before.length; k += 1) {
     if (isSpace(before[k])) changed[k] = k > 0 && k < before.length - 1 && changed[k - 1] && changed[k + 1] && !isSpace(before[k - 1]);
   }

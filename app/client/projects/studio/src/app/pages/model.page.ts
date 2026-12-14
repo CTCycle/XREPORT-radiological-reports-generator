@@ -103,7 +103,6 @@ interface Confirmation { title: string; message: string; confirmLabel: string; d
 const PREVIEW_DEBOUNCE_MS = 150;
 
 @Component({
-  standalone: true,
   selector: 'app-model-page',
   imports: [CommonModule, NgIcon, ArchitectureDiagramComponent, HelpPopoverComponent, ModalFocusDirective],
   providers: [provideIcons({ lucideChevronDown, lucideChevronRight, lucideCircleCheck, lucideCopyPlus, lucideDownload, lucideLock, lucidePlus, lucideRotateCcw, lucideSave, lucideTrash2, lucideTriangleAlert, lucideUndo2, lucideUpload, lucideX })],

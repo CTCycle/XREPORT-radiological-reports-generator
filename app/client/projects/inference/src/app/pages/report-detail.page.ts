@@ -8,6 +8,7 @@ import type { DraftSections } from '@xreport/shared/app/common/report-sections';
 import { diffOriginal } from '../common/text-diff';
 import type { OriginalSegment } from '../common/text-diff';
 import { InferenceApiService } from '@xreport/shared/app/services/inference-api.service';
+import { formatDate, formatDuration, modelLabel, spaced } from '../common/report-format';
 import type {
   InferenceHistoryDetail,
   InferenceHistoryReport,
@@ -18,7 +19,6 @@ type DraftMap = Record<number, DraftSections>;
 interface OriginalPart { label: string; segments: OriginalSegment[]; }
 
 @Component({
-  standalone: true,
   selector: 'app-report-detail-page',
   imports: [RouterLink, GenerationMetadataComponent, ReportDraftEditorComponent],
   template: `
@@ -109,6 +109,10 @@ interface OriginalPart { label: string; segments: OriginalSegment[]; }
   styleUrl: '../styles/ReportDetailPage.css',
 })
 export class ReportDetailPage {
+  readonly modelLabel = modelLabel;
+  readonly formatDate = formatDate;
+  readonly duration = formatDuration;
+  readonly pretty = spaced;
   private readonly api = inject(InferenceApiService);
   private readonly route = inject(ActivatedRoute);
   private readonly router = inject(Router);
@@ -282,23 +286,5 @@ export class ReportDetailPage {
     if (!this.dirty() && !this.saving() && !this.deleting()) return;
     event.preventDefault();
     event.returnValue = '';
-  }
-
-  modelLabel(modelRef: string): string {
-    return modelRef.includes(':') ? modelRef.split(':').slice(1).join(':') : modelRef;
-  }
-
-  formatDate(value: string | null | undefined): string {
-    if (!value) return 'Date not recorded';
-    const parsed = new Date(value.includes('T') ? value : `${value.replace(' ', 'T')}Z`);
-    return Number.isNaN(parsed.valueOf()) ? value : parsed.toLocaleString();
-  }
-
-  duration(value: number | null | undefined): string {
-    return value === null || value === undefined ? 'Not recorded' : `${value.toFixed(1)} s`;
-  }
-
-  pretty(value: string): string {
-    return value.replaceAll('_', ' ');
   }
 }

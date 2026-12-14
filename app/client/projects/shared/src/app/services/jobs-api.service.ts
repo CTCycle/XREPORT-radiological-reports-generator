@@ -1,6 +1,6 @@
 import { Injectable, inject } from '@angular/core';
 import { ApiRequestService } from './api-request.service';
-import { JobCancelResponse, JobListResponse, JobStatusResponse } from '../types/jobs';
+import { JobCancelResponse, JobListResponse, JobStatusResponse } from '../types/generated/xreport/types.gen';
 
 @Injectable({ providedIn: 'root' })
 export class JobsApiService {

@@ -3,7 +3,6 @@ import { AfterViewInit, Directive, ElementRef, EventEmitter, HostListener, OnDes
 
 @Directive({
   selector: '[appModalFocus]',
-  standalone: true,
 })
 export class ModalFocusDirective implements AfterViewInit, OnDestroy {
   private readonly element = inject(ElementRef<HTMLElement>);

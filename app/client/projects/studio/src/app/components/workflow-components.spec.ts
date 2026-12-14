@@ -8,7 +8,6 @@ import { DatasetTrainingJourneyComponent } from './dataset-training-journey.comp
 import { TrainingDashboardComponent } from './training-dashboard.component';
 
 @Component({
-  standalone: true,
   imports: [DatasetTrainingJourneyComponent],
   template: '<app-dataset-training-journey (routeRequested)="route = $event" (walkthroughRequested)="walkthroughStarted = true" />',
 })
@@ -140,7 +139,6 @@ const dashboardState = (): TrainingDashboardState => ({
 });
 
 @Component({
-  standalone: true,
   imports: [TrainingDashboardComponent],
   template: '<app-training-dashboard [dashboardState]="state" [error]="error" />',
 })

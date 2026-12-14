@@ -5,7 +5,6 @@ import type { OutputSection } from '@xreport/shared/app/types/inferenceApi';
 import { ReportDraftEditorComponent } from './report-draft-editor.component';
 
 @Component({
-  standalone: true,
   imports: [ReportDraftEditorComponent],
   template: `
     <app-report-draft-editor

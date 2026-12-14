@@ -4,7 +4,6 @@ import { NgIcon, provideIcons } from '@ng-icons/core';
 import { lucideCircleHelp, lucideX } from '@ng-icons/lucide';
 
 @Component({
-  standalone: true,
   selector: 'app-help-popover',
   imports: [CdkConnectedOverlay, CdkOverlayOrigin, NgIcon],
   providers: [provideIcons({ lucideCircleHelp, lucideX })],

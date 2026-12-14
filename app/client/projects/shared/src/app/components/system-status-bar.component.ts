@@ -1,5 +1,5 @@
 import { Component, computed, inject, input, signal } from '@angular/core';
-import type { MemoryUsage } from '../types/systemStatus';
+import type { MemoryUsage } from '../types/generated/xreport/types.gen';
 import { AppStateService } from '../services/app-state.service';
 import { InferenceApiService } from '../services/inference-api.service';
 import { NotificationService } from '../services/notification.service';

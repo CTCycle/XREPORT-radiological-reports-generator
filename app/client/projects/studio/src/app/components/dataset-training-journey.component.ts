@@ -54,7 +54,6 @@ const initialStatus: JourneyStatus = {
 };
 
 @Component({
-  standalone: true,
   selector: 'app-dataset-training-journey',
   imports: [NgIcon],
   providers: [provideIcons({ lucideArrowRight, lucideCheckCircle, lucideChevronDown, lucideDatabase, lucideLoaderCircle, lucidePlay, lucideRefreshCw, lucideRotateCcw, lucideSliders, lucideUpload })],

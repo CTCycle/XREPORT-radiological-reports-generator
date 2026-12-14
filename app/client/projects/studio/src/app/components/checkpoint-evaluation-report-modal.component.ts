@@ -5,7 +5,6 @@ import type { CheckpointEvaluationReport } from '../types/validationApi';
 import { ModalFocusDirective } from '@xreport/shared/app/components/modal-focus.directive';
 
 @Component({
-  standalone: true,
   selector: 'app-checkpoint-evaluation-report-modal',
   imports: [NgIcon, ModalFocusDirective],
   providers: [provideIcons({ lucideBarChart2, lucideCalendar, lucideListChecks, lucideLoaderCircle, lucideX })],

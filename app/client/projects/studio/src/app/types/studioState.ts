@@ -1,4 +1,4 @@
-import type { JobLifecycleStatus } from '@xreport/shared/app/types/jobs';
+import type { JobStatusResponse } from '@xreport/shared/app/types/generated/studio/types.gen';
 import type {
     DatasetNamesResponse,
     DatasetStatusResponse,
@@ -72,7 +72,7 @@ export interface ChartDataPoint {
 
 export interface TrainingDashboardState {
     isTraining: boolean;
-    sessionStatus?: JobLifecycleStatus;
+    sessionStatus?: JobStatusResponse['status'];
     currentEpoch: number;
     totalEpochs: number;
     loss: number;

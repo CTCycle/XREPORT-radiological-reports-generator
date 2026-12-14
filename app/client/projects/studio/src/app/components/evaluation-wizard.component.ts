@@ -38,7 +38,6 @@ const METRICS_CATALOG: MetricCatalogItem[] = [
 ];
 
 @Component({
-  standalone: true,
   selector: 'app-evaluation-wizard',
   imports: [NgIcon, ModalFocusDirective],
   providers: [provideIcons({ lucideActivity, lucideArrowLeft, lucideArrowRight, lucideBarChart2, lucideCheck, lucideTarget, lucideX })],

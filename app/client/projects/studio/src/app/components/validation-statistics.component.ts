@@ -64,7 +64,6 @@ const MAX_BARS = 64;
 
 /** Persisted validation statistics of one dataset: overview, aggregates, distributions, records and history. */
 @Component({
-  standalone: true,
   selector: 'app-validation-statistics',
   imports: [FormsModule],
   template: `

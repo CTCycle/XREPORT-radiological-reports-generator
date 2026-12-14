@@ -1,5 +1,5 @@
 import { Injectable, inject, signal } from '@angular/core';
-import type { SystemStatusResponse } from '../types/systemStatus';
+import type { SystemStatusResponse } from '../types/generated/xreport/types.gen';
 import { ApiRequestService } from './api-request.service';
 import { NotificationService } from './notification.service';
 
