@@ -747,7 +747,7 @@ class ValidationService:
 
     # -------------------------------------------------------------------------
     async def get_validation_report(
-        self, dataset_name: str, run_id: int | None = None
+        self, dataset_name: str, run_id: int
     ) -> ValidationReportResponse:
         report = ValidationRepository().get_validation_report(dataset_name, run_id)
         if report is None:

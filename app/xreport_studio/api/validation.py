@@ -54,12 +54,6 @@ class ValidationEndpoint:
         return await self.service.get_checkpoint_evaluation_report(checkpoint)
 
     # -------------------------------------------------------------------------
-    async def get_validation_report(
-        self, dataset_name: str
-    ) -> ValidationReportResponse:
-        return await self.service.get_validation_report(dataset_name)
-
-    # -------------------------------------------------------------------------
     async def list_validation_runs(
         self, dataset_name: str
     ) -> ValidationRunListResponse:
@@ -129,13 +123,6 @@ class ValidationEndpoint:
             self.get_checkpoint_evaluation_report,
             methods=["GET"],
             response_model=CheckpointEvaluationReportResponse,
-            status_code=status.HTTP_200_OK,
-        )
-        self.router.add_api_route(
-            "/reports/{dataset_name}",
-            self.get_validation_report,
-            methods=["GET"],
-            response_model=ValidationReportResponse,
             status_code=status.HTTP_200_OK,
         )
 

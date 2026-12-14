@@ -70,13 +70,8 @@ def load_environment(*, force: bool = False) -> Path:
         for name, value in dotenv_values(dotenv_path=env_path).items():
             if name is None or value is None:
                 continue
-            if name == "EMBEDDED_DATABASE" or name.startswith("DATABASE_"):
-                continue
             os.environ[name] = value
 
-        for name in tuple(os.environ):
-            if name == "EMBEDDED_DATABASE" or name.startswith("DATABASE_"):
-                os.environ.pop(name, None)
         if resource_root_override and resource_root_override.strip():
             # Keep spawned workers aligned with the runtime layout resolved at import.
             os.environ["XREPORT_RESOURCES_DIR"] = resource_root_override

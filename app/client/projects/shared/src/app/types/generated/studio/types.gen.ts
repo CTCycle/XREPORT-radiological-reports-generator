@@ -2881,36 +2881,6 @@ export type GetCheckpointEvaluationReportApiValidationCheckpointReportsCheckpoin
 
 export type GetCheckpointEvaluationReportApiValidationCheckpointReportsCheckpointGetResponse = GetCheckpointEvaluationReportApiValidationCheckpointReportsCheckpointGetResponses[keyof GetCheckpointEvaluationReportApiValidationCheckpointReportsCheckpointGetResponses];
 
-export type GetValidationReportApiValidationReportsDatasetNameGetData = {
-    body?: never;
-    path: {
-        /**
-         * Dataset Name
-         */
-        dataset_name: string;
-    };
-    query?: never;
-    url: '/api/validation/reports/{dataset_name}';
-};
-
-export type GetValidationReportApiValidationReportsDatasetNameGetErrors = {
-    /**
-     * Validation Error
-     */
-    422: HttpValidationError;
-};
-
-export type GetValidationReportApiValidationReportsDatasetNameGetError = GetValidationReportApiValidationReportsDatasetNameGetErrors[keyof GetValidationReportApiValidationReportsDatasetNameGetErrors];
-
-export type GetValidationReportApiValidationReportsDatasetNameGetResponses = {
-    /**
-     * Successful Response
-     */
-    200: ValidationReportResponse;
-};
-
-export type GetValidationReportApiValidationReportsDatasetNameGetResponse = GetValidationReportApiValidationReportsDatasetNameGetResponses[keyof GetValidationReportApiValidationReportsDatasetNameGetResponses];
-
 export type ListTokenizersApiTokenizersGetData = {
     body?: never;
     path?: never;

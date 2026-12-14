@@ -32,7 +32,6 @@ from xreport_shared.common.utils.security import redact_secrets
 from xreport_shared.configurations import DatabaseSettings, get_database_settings
 from xreport_shared.repositories.database.engine import Database
 from xreport_shared.repositories.database.schema import (
-    SHARED_VERSION_TABLE,
     VERSION_TABLES,
     ApplicationSchema,
     application_schema,
@@ -404,11 +403,6 @@ def database_ownership_error(
                 f"This database belongs to {profile_title(profile)}. "
                 f"Choose a separate database for {schema.title}."
             )
-    if SHARED_VERSION_TABLE in table_names:
-        return (
-            "This database uses the retired shared XREPORT schema. "
-            "Choose a new database or delete and recreate this one."
-        )
     return None
 
 
@@ -562,7 +556,6 @@ def _validate_postgres_engine(settings: DatabaseSettings) -> None:
         "postgres",
         "postgresql",
         "postgresql+psycopg",
-        "postgresql+psycopg2",
     }:
         raise ValueError(f"Unsupported database engine: {settings.engine}")
 

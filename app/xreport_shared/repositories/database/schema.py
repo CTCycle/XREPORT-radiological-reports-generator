@@ -19,8 +19,6 @@ VERSION_TABLES = {
     "xreport": "xreport_inference_version",
     "studio": "xreport_studio_version",
 }
-# Version table written by the retired shared migration stream.
-SHARED_VERSION_TABLE = "alembic_version"
 
 
 ###############################################################################
@@ -108,7 +106,6 @@ def profile_title(profile: str) -> str:
 __all__ = [
     "ALEMBIC_INI",
     "ApplicationSchema",
-    "SHARED_VERSION_TABLE",
     "SchemaRegistration",
     "VERSION_TABLES",
     "application_schema",

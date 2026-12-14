@@ -52,9 +52,8 @@ unavailable.
 
 When the dedicated database configuration file is absent, startup creates a
 default SQLite configuration pointing at the resource root's database file.
-Stray `EMBEDDED_DATABASE`/`DATABASE_*` values in `.env` or the process
-environment are neither read into configuration nor loaded into `os.environ`.
-`DATABASE_URL` is not supported. A corrupt dedicated file is preserved for
+Database values in `.env` or the process environment are never read into
+configuration. A corrupt dedicated file is preserved for
 recovery rather than replaced from an old environment source. Changing
 process-level launch settings such as the resource root requires a restart;
 database switching does not.
@@ -77,10 +76,11 @@ The PostgreSQL migration advisory lock includes the profile.
 
 Ownership guard: before migrating, startup and the Settings probe reject a
 database that holds the other application's version table ("This database
-belongs to XREPORT Studio") or the retired shared `alembic_version` table from
-releases up to 3.3.1. Such databases are never modified; choose a separate
-database or recreate it. There is no conversion from the retired shared
-schema, and re-creating starts with typed defaults and an empty checkpoint
+belongs to XREPORT Studio"). A non-empty database without a version table
+(including one from releases up to 3.3.1, which used a shared `alembic_version`
+table) is refused too. Such databases are never modified; choose a separate
+database or recreate it. There is no conversion from the old shared schema,
+and re-creating starts with typed defaults and an empty checkpoint
 registry. A database revision unknown to the application's stream is rejected
 the same way.
 

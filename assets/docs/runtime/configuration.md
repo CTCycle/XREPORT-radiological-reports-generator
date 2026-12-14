@@ -69,10 +69,9 @@ process variables and are not configured in `.env`.
 
 Database selection and connection values are edited from Settings → Database.
 The supported backends are SQLite and PostgreSQL using psycopg 3. The database
-file supports schema validation and atomic replacement. Stray
-`EMBEDDED_DATABASE`/`DATABASE_*` lines in `.env` are ignored, are never loaded
-into the process environment, and `DATABASE_URL` is unsupported; use the
-Database section or the startup recovery screen to configure a backend.
+file supports schema validation and atomic replacement. Database values in
+`.env` are not read; use the Database section or the startup recovery screen to
+configure a backend.
 
 The application-settings record contains the following owned values:
 

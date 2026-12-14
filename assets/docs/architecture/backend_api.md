@@ -112,7 +112,6 @@ counts with built Keras layers.
 - `POST /api/validation/run`
 - `POST /api/validation/checkpoint`
 - `GET /api/validation/checkpoint/reports/{checkpoint}`
-- `GET /api/validation/reports/{dataset_name}`
 
 Dataset validation accepts only `text_statistics`, `image_statistics`, and
 `pixels_distribution`. Checkpoint evaluation accepts only `evaluation_report`

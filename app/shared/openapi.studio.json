@@ -1368,48 +1368,6 @@
         }
       }
     },
-    "/api/validation/reports/{dataset_name}": {
-      "get": {
-        "tags": [
-          "validation"
-        ],
-        "summary": "Get Validation Report",
-        "operationId": "get_validation_report_api_validation_reports__dataset_name__get",
-        "parameters": [
-          {
-            "name": "dataset_name",
-            "in": "path",
-            "required": true,
-            "schema": {
-              "type": "string",
-              "title": "Dataset Name"
-            }
-          }
-        ],
-        "responses": {
-          "200": {
-            "description": "Successful Response",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ValidationReportResponse"
-                }
-              }
-            }
-          },
-          "422": {
-            "description": "Validation Error",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/HTTPValidationError"
-                }
-              }
-            }
-          }
-        }
-      }
-    },
     "/api/tokenizers": {
       "get": {
         "tags": [

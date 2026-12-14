@@ -105,29 +105,6 @@ def test_explicit_resource_root_override_survives_environment_loading(
 
 
 ###############################################################################
-def test_stray_database_keys_are_ignored_and_purged(tmp_path, monkeypatch) -> None:
-    env_path, _ = _configure_environment_paths(tmp_path, monkeypatch)
-    env_path.write_text(
-        "EMBEDDED_DATABASE=false\nDATABASE_INSERT_BATCH_SIZE=25\nXREPORT_TEST_ENV=kept\n",
-        encoding="utf-8",
-    )
-    monkeypatch.setenv("DATABASE_HOST", "leftover-host")
-    monkeypatch.setenv("EMBEDDED_DATABASE", "false")
-    monkeypatch.delenv("XREPORT_TEST_ENV", raising=False)
-
-    environment.load_environment(force=True)
-
-    configured = database_config.read_database_configuration()
-    assert configured.backend == "sqlite"
-    assert configured.sqlite_path == env_path.parent.parent / "database.db"
-    assert configured.insert_batch_size == 1000
-    assert "DATABASE_HOST" not in os.environ
-    assert "EMBEDDED_DATABASE" not in os.environ
-    assert os.environ["XREPORT_TEST_ENV"] == "kept"
-    assert "DATABASE_INSERT_BATCH_SIZE" in env_path.read_text(encoding="utf-8")
-
-
-###############################################################################
 def test_supported_runtime_settings_are_loaded_from_dotenv(
     tmp_path, monkeypatch
 ) -> None:

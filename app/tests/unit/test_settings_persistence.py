@@ -634,7 +634,7 @@ def test_database_of_the_other_application_is_rejected_without_modification(
 
 
 ###############################################################################
-def test_retired_shared_schema_database_is_rejected(tmp_path) -> None:
+def test_unversioned_legacy_database_is_rejected(tmp_path) -> None:
     database_path = tmp_path / "database.db"
     engine = sqlalchemy.create_engine(f"sqlite:///{database_path}")
     try:
@@ -648,7 +648,7 @@ def test_retired_shared_schema_database_is_rejected(tmp_path) -> None:
     finally:
         engine.dispose()
 
-    with pytest.raises(RuntimeError, match="retired shared XREPORT schema"):
+    with pytest.raises(RuntimeError, match="no Alembic revision"):
         initializer.prepare_database_for_startup(_sqlite_settings(database_path))
 
     assert _database_tables(database_path) == {"alembic_version"}
