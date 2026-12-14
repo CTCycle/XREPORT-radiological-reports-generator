@@ -14,6 +14,7 @@ from typing import Any
 import uuid
 import zipfile
 
+from xreport_shared.common.constants import CHECKPOINT_ARTIFACT_FILES
 from xreport_shared.common.path import (
     CHECKPOINTS_DIR,
     ENCODERS_DIR,
@@ -41,7 +42,6 @@ from xreport_shared.domain.checkpoint_exchange import (
 )
 from xreport_shared.domain.jobs import JobStartResponse
 from xreport_shared.repositories.checkpoint_archive import (
-    CORE_FILES,
     MANIFEST_NAME,
     MAX_ENTRIES,
     MAX_ENTRY_BYTES,
@@ -224,7 +224,7 @@ class CheckpointExchangeService:
         workdir = Path(tempfile.mkdtemp(prefix=".export-", dir=EXPORTS_DIR))
         try:
             members: list[tuple[str, Path]] = [
-                (relative, record.path / relative) for relative in CORE_FILES
+                (relative, record.path / relative) for relative in CHECKPOINT_ARTIFACT_FILES
             ]
             metadata = json.loads(
                 (record.path / "configuration" / "metadata.json").read_text("utf-8")
@@ -496,7 +496,7 @@ class CheckpointExchangeService:
                 raise BadRequestError(
                     f"Invalid checkpoint archive: size mismatch for {path}"
                 )
-        missing = [path for path in CORE_FILES if path not in declared]
+        missing = [path for path in CHECKPOINT_ARTIFACT_FILES if path not in declared]
         if missing:
             raise BadRequestError(
                 f"Invalid checkpoint archive: missing {', '.join(missing)}"

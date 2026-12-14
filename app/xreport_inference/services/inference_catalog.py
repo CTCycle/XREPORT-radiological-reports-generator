@@ -239,7 +239,7 @@ class InferenceModelCatalog:
                     "downloading",
                 }
                 else "not_installed",
-                "local_path": ModelInstallationManager._relative(local_path)
+                "local_path": ModelInstallationManager.relative_path(local_path)
                 if local_path
                 else None,
                 "active_revision": active_revision,

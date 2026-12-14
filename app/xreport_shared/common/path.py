@@ -7,19 +7,14 @@ from .runtime_layout import runtime_layout_from_environment
 RUNTIME_LAYOUT = runtime_layout_from_environment()
 ROOT_DIR = RUNTIME_LAYOUT.runtime_root
 APP_DIR = ROOT_DIR / "app"
-SCRIPTS_DIR = APP_DIR / "scripts"
-SERVER_DIR = APP_DIR / "server"
 SHARED_DIR = APP_DIR / "shared"
-TESTS_DIR = APP_DIR / "tests"
 
 ENV_FILE_PATH = RUNTIME_LAYOUT.environment_file
 ENV_EXAMPLE_FILE_PATH = RUNTIME_LAYOUT.settings_template
-DEFAULT_RESOURCES_DIR = ROOT_DIR / "data"
 
 PACKAGED_MODE = RUNTIME_LAYOUT.packaged
 DATA_ROOT = RUNTIME_LAYOUT.resources_root
 RUNTIME_CACHE_DIR = RUNTIME_LAYOUT.cache_root
-RELEASE_VERSION = RUNTIME_LAYOUT.release_version
 RUNTIME_VARIANT = RUNTIME_LAYOUT.variant
 RESOURCES_DIR = RUNTIME_LAYOUT.resources_root
 LOGS_DIR = RESOURCES_DIR / "logs"

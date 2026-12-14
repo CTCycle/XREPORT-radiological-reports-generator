@@ -145,9 +145,7 @@ class InferenceRepository(RepositorySupport):
 
     # -------------------------------------------------------------------------
     @classmethod
-    def _report_summary(
-        cls, run: InferenceRun, report: InferenceReport
-    ) -> dict[str, Any]:
+    def _report_summary(cls, report: InferenceReport) -> dict[str, Any]:
         effective = cls._effective_report(report)
         preview = " ".join(effective.split())[:280]
         return {
@@ -196,7 +194,7 @@ class InferenceRepository(RepositorySupport):
         payload = cls._run_metadata(run)
         payload.update(
             {
-                "reports": [cls._report_summary(run, report) for report in reports],
+                "reports": [cls._report_summary(report) for report in reports],
                 "image_names": [report.input_image_name for report in reports],
                 "report_count": len(reports),
                 "provenance_available": bool(

@@ -90,7 +90,7 @@ class InferenceSettingsPatch(_PatchModel):
 
 
 ###############################################################################
-class ApplicationSettingsPatch(_StrictSettingsModel):
+class ApplicationSettingsPatch(_PatchModel):
     global_settings: GlobalSettingsPatch | None = Field(default=None, alias="global")
     jobs: JobSettingsPatch | None = None
     inference: InferenceSettingsPatch | None = None
@@ -101,13 +101,3 @@ class ApplicationSettingsPatch(_StrictSettingsModel):
         strict=True,
         populate_by_name=False,
     )
-
-    # -------------------------------------------------------------------------
-    @model_validator(mode="after")
-    def validate_patch(self) -> ApplicationSettingsPatch:
-        if not self.model_fields_set:
-            raise ValueError("at least one setting must be provided")
-        for field_name in self.model_fields_set:
-            if getattr(self, field_name) is None:
-                raise ValueError(f"{field_name} cannot be null")
-        return self

@@ -373,12 +373,12 @@ class ChatVisionStudyAdapter(StandardImageTextAdapter):
         return StudyGeneration(
             report=report,
             display_sections=self.display_sections(report, output_sections),
-            metadata=[self._metadata(item, processor, inputs) for item in images],
+            metadata=[self._metadata(item, inputs) for item in images],
         )
 
     # -------------------------------------------------------------------------
     @staticmethod
-    def _metadata(item: StudyImage, processor: Any, inputs: Any) -> dict[str, Any]:
+    def _metadata(item: StudyImage, inputs: Any) -> dict[str, Any]:
         return {
             "filename": item.stored.filename,
             "original_dimensions": {
@@ -475,7 +475,7 @@ class CheXOneAdapter(ChatVisionStudyAdapter):
         return StudyGeneration(
             report=report,
             display_sections=self.display_sections(report, output_sections),
-            metadata=[self._metadata(item, processor, inputs) for item in images],
+            metadata=[self._metadata(item, inputs) for item in images],
         )
 
 

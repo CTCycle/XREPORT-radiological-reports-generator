@@ -50,3 +50,12 @@ def sanitize_dataset_name(name: str) -> str:
         if not sanitized:
             raise ValueError("Dataset name is invalid after truncation")
     return sanitized
+
+
+###############################################################################
+def redact_secrets(message: str) -> str:
+    """Hide passwords and credential-bearing URLs in error text."""
+    redacted = re.sub(
+        r"(?i)(password\s*[=:]\s*)[^\s,;]+", r"\1<redacted>", message
+    )
+    return re.sub(r"(?i)(://[^:/\s]+:)[^@\s]+@", r"\1<redacted>@", redacted)

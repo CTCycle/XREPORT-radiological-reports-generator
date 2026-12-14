@@ -611,9 +611,9 @@ def test_generation_reads_timeout_provider_once_for_start_deadline(monkeypatch) 
     adapter.supports_study = False
     deadlines: list[float] = []
     monkeypatch.setattr(
-        HuggingFaceProvider,
+        huggingface_module,
         "validate_manifest",
-        classmethod(lambda _cls, _repository_id, payload: payload),
+        lambda _repository_id, payload: payload,
     )
     monkeypatch.setattr(
         HuggingFaceProvider,
@@ -677,9 +677,9 @@ def test_study_generation_runs_in_inference_mode_and_receives_stopping_criteria(
             )
 
     monkeypatch.setattr(
-        HuggingFaceProvider,
+        huggingface_module,
         "validate_manifest",
-        classmethod(lambda _cls, _repository_id, payload: payload),
+        lambda _repository_id, payload: payload,
     )
     monkeypatch.setattr(
         HuggingFaceProvider,
@@ -1390,16 +1390,14 @@ def test_activation_preserves_previous_revision_for_rollback(
         should_stop=lambda: False,
         report_progress=lambda _payload: None,
     )
-    manager.activate(manifest=_installation_manifest(), target=first)
+    manager.activate(target=first)
     second = manager.stage(
         manifest=_installation_manifest(NEXT_REVISION),
         revision=NEXT_REVISION,
         should_stop=lambda: False,
         report_progress=lambda _payload: None,
     )
-    metadata = manager.activate(
-        manifest=_installation_manifest(NEXT_REVISION), target=second
-    )
+    metadata = manager.activate(target=second)
 
     assert metadata["active_revision"] == NEXT_REVISION
     assert metadata["rollback"]["revision"] == INSTALLATION_REVISION

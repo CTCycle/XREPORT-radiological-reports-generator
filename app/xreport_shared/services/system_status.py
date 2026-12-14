@@ -50,8 +50,3 @@ class SystemStatusService:
     def get_status(self) -> SystemStatusResponse:
         cuda, vram = self.read_gpu()
         return SystemStatusResponse(ram=self.read_ram(), cuda=cuda, vram=vram)
-
-
-###############################################################################
-def get_system_status_service() -> SystemStatusService:
-    return SystemStatusService()

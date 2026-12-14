@@ -8,11 +8,11 @@ import zipfile
 
 import pytest
 
+from xreport_shared.common.constants import CHECKPOINT_ARTIFACT_FILES
 from xreport_shared.domain.checkpoint_exchange import ExchangeManifest
 from xreport_shared.repositories import checkpoint_archive as archive_module
 from xreport_shared.repositories.checkpoint_archive import (
     ArchiveError,
-    CORE_FILES,
     inspect_archive,
 )
 from xreport_shared.services import checkpoint_exchange as exchange
@@ -74,7 +74,7 @@ class FakeCheckpoints:
         record = SimpleNamespace(
             name=name,
             path=Path(path),
-            artifact_complete=all((Path(path) / item).is_file() for item in CORE_FILES),
+            artifact_complete=all((Path(path) / item).is_file() for item in CHECKPOINT_ARTIFACT_FILES),
         )
         self.records[name] = record
         return record
@@ -456,7 +456,7 @@ def test_manifestless_four_file_archive_is_rejected(
     checkpoint = producer.create_checkpoint("run1")
     archive = tmp_path / "run1.zip"
     with zipfile.ZipFile(archive, "w") as target:
-        for relative in CORE_FILES:
+        for relative in CHECKPOINT_ARTIFACT_FILES:
             target.write(checkpoint / relative, relative)
 
     consumer = Node(tmp_path / "xreport", monkeypatch)

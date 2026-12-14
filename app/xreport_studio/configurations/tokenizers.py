@@ -10,7 +10,6 @@ from __future__ import annotations
 from dataclasses import dataclass
 
 TOKENIZER_ID_PATTERN = r"^[A-Za-z0-9][A-Za-z0-9._-]*(/[A-Za-z0-9][A-Za-z0-9._-]*)?$"
-DEFAULT_TOKENIZER = "distilbert-base-uncased"
 
 
 ###############################################################################

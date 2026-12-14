@@ -6,7 +6,6 @@ import asyncio
 import hmac
 import os
 from pathlib import Path
-import re
 from time import perf_counter
 
 from fastapi import APIRouter, FastAPI, Header, HTTPException, Request
@@ -15,6 +14,7 @@ from fastapi.responses import FileResponse, JSONResponse, RedirectResponse, Resp
 from starlette.middleware.base import RequestResponseEndpoint
 from sqlalchemy.exc import SQLAlchemyError
 
+from xreport_shared.common.utils.security import redact_secrets
 from xreport_shared.api.errors import register_service_error_handlers
 from xreport_shared.common.constants import (
     FASTAPI_API_PREFIX,
@@ -363,7 +363,4 @@ def _sanitize_startup_error(message: str) -> str:
     first_line = (
         message.splitlines()[0][:280] if message else "Database startup failed."
     )
-    first_line = re.sub(
-        r"(?i)(password\s*[=:]\s*)[^\s,;]+", r"\1<redacted>", first_line
-    )
-    return re.sub(r"(?i)(://[^:/\s]+:)[^@\s]+@", r"\1<redacted>@", first_line)
+    return redact_secrets(first_line)

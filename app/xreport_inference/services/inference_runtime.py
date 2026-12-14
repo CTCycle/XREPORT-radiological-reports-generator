@@ -158,7 +158,6 @@ class InferenceRuntimeCoordinator:
         if model_ref.startswith("huggingface:"):
             return self._generate_huggingface(
                 model_ref=model_ref,
-                model_revision=model_revision,
                 model_manifest=model_manifest,
                 generation_profile=generation_profile,
                 clinical_context=clinical_context,
@@ -392,7 +391,6 @@ class InferenceRuntimeCoordinator:
         self,
         *,
         model_ref: str,
-        model_revision: str | None,
         model_manifest: dict[str, Any] | None,
         generation_profile: GenerationProfile,
         clinical_context: str,
@@ -457,7 +455,6 @@ class InferenceRuntimeCoordinator:
                     }
                 )
                 activated = self.installation_manager.activate(
-                    manifest=effective_manifest,
                     target=target,
                 )
                 provenance["installation"]["state"] = "active"

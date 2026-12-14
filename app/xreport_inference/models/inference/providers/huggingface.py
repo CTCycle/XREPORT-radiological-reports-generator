@@ -24,7 +24,6 @@ from xreport_inference.domain.inference import (
     ProviderGenerationResult,
 )
 from xreport_inference.common.inference_manifest import (
-    is_pinned_revision,
     validate_manifest,
 )
 from xreport_inference.models.inference.providers.adapters import (
@@ -95,7 +94,7 @@ class HuggingFaceProvider:
         should_stop: Callable[[], bool],
         report_progress: ProgressCallback,
     ) -> ProviderGenerationResult:
-        normalized = self.validate_manifest(repository_id, manifest)
+        normalized = validate_manifest(repository_id, manifest)
         self._validate_images(repository_id, normalized, images)
         if should_stop():
             return self._empty_result(normalized, profile, clinical_context)
@@ -826,20 +825,6 @@ class HuggingFaceProvider:
         if isinstance(value, tuple):
             return tuple(cls._move_value(item, device, model_dtype) for item in value)
         return value
-
-    # -------------------------------------------------------------------------
-    @staticmethod
-    def is_pinned_revision(revision: str | None) -> bool:
-        return is_pinned_revision(revision)
-
-    # -------------------------------------------------------------------------
-    @classmethod
-    def validate_manifest(
-        cls,
-        repository_id: str,
-        manifest: Mapping[str, Any],
-    ) -> dict[str, Any]:
-        return validate_manifest(repository_id, manifest)
 
     # -------------------------------------------------------------------------
     @staticmethod

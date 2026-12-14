@@ -8,19 +8,12 @@ from typing import Any
 
 from sqlalchemy import exists, select
 
+from xreport_shared.common.constants import CHECKPOINT_ARTIFACT_FILES
 from xreport_shared.common.path import CHECKPOINTS_DIR
 from xreport_shared.common.utils.security import validate_checkpoint_name
 from xreport_shared.repositories.database import Database, get_database
 from xreport_shared.repositories.database.schema import application_schema
 from xreport_shared.repositories.schemas.normalization import normalize_key
-
-
-CHECKPOINT_ARTIFACT_FILES = (
-    "saved_model.keras",
-    "configuration/configuration.json",
-    "configuration/metadata.json",
-    "configuration/session_history.json",
-)
 
 
 ###############################################################################
@@ -220,7 +213,6 @@ class CheckpointRepository:
 
 
 __all__ = [
-    "CHECKPOINT_ARTIFACT_FILES",
     "CheckpointRecord",
     "CheckpointRegistryError",
     "CheckpointReferencedError",

@@ -6,7 +6,7 @@ from __future__ import annotations
 
 from collections.abc import Iterator
 from contextlib import contextmanager
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 from functools import partial
 import hashlib
 import logging
@@ -28,6 +28,7 @@ from sqlalchemy.exc import SQLAlchemyError
 from sqlalchemy.sql.elements import TextClause
 
 from xreport_shared.common.utils.logger import logger
+from xreport_shared.common.utils.security import redact_secrets
 from xreport_shared.configurations import DatabaseSettings, get_database_settings
 from xreport_shared.repositories.database.engine import Database
 from xreport_shared.repositories.database.schema import (
@@ -48,19 +49,6 @@ class DatabaseSchemaError(RuntimeError):
 ###############################################################################
 class DatabaseMigrationError(RuntimeError):
     """Raised when migration discovery, locking, or execution fails."""
-
-
-###############################################################################
-def _postgres_database_exists_sql() -> str:
-    return "SELECT 1 FROM pg_database WHERE datname=:name"
-
-
-###############################################################################
-def _create_database_sql(database_name: str) -> str:
-    safe_database = database_name.replace('"', '""')
-    return (
-        f"CREATE DATABASE \"{safe_database}\" WITH ENCODING 'UTF8' TEMPLATE template0"
-    )
 
 
 ###############################################################################
@@ -92,27 +80,11 @@ def build_postgres_url(settings: DatabaseSettings, database_name: str) -> str:
 
 
 ###############################################################################
-def clone_settings_with_database(
-    settings: DatabaseSettings, database_name: str
-) -> DatabaseSettings:
-    return DatabaseSettings(
-        backend="postgresql",
-        engine=settings.engine,
-        host=settings.host,
-        port=settings.port,
-        database_name=database_name,
-        username=settings.username,
-        password=settings.password,
-        ssl=settings.ssl,
-        ssl_ca=settings.ssl_ca,
-        connect_timeout=settings.connect_timeout,
-        insert_batch_size=settings.insert_batch_size,
-    )
-
-
-###############################################################################
 def build_postgres_create_database_sql(database_name: str) -> TextClause:
-    return sqlalchemy.text(_create_database_sql(database_name))
+    safe_database = database_name.replace('"', '""')
+    return sqlalchemy.text(
+        f"CREATE DATABASE \"{safe_database}\" WITH ENCODING 'UTF8' TEMPLATE template0"
+    )
 
 
 ###############################################################################
@@ -629,7 +601,8 @@ def _ensure_postgres_database(settings: DatabaseSettings) -> str:
                 )
                 try:
                     exists = connection.execute(
-                        text(_postgres_database_exists_sql()), {"name": target_database}
+                        text("SELECT 1 FROM pg_database WHERE datname=:name"),
+                        {"name": target_database},
                     ).scalar()
                     if exists:
                         logger.info(
@@ -672,24 +645,13 @@ def initialize_postgres_database(
 ) -> str:
     _validate_postgres_engine(settings)
     target_database = _ensure_postgres_database(settings)
-    repository = Database(clone_settings_with_database(settings, target_database))
+    repository = Database(replace(settings, database_name=target_database))
     try:
         _migrate_repository(repository, settings, schema)
     finally:
         repository.engine.dispose()
     logger.info("PostgreSQL database %s is synchronized", target_database)
     return target_database
-
-
-###############################################################################
-def verify_postgres_connection(settings: DatabaseSettings) -> None:
-    repository = Database(settings)
-    try:
-        with repository.engine.connect() as connection:
-            connection.execute(text("SELECT 1"))
-    finally:
-        repository.engine.dispose()
-    logger.info("Verified PostgreSQL connection to %s", settings.database_name)
 
 
 ###############################################################################
@@ -705,17 +667,7 @@ def run_database_initialization(
 
 ###############################################################################
 def _sanitize_error(message: str) -> str:
-    sanitized = re.sub(
-        r"(?i)(password\s*[=:]\s*)[^\s,;]+",
-        r"\1<redacted>",
-        message,
-    )
-    sanitized = re.sub(
-        r"(?i)(://[^:/\s]+:)[^@\s]+@",
-        r"\1<redacted>@",
-        sanitized,
-    )
-    return sanitized.replace("\\", "/")
+    return redact_secrets(message).replace("\\", "/")
 
 
 ###############################################################################

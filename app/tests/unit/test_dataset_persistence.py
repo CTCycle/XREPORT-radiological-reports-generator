@@ -30,7 +30,6 @@ from xreport_studio.repositories.schemas.studio import (
     Checkpoint,
     CheckpointEvaluation,
     DatasetVersion,
-    ValidationRun,
 )
 from xreport_studio.repositories.serialization.dataset import (
     DatasetRepository,

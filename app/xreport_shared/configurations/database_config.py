@@ -127,12 +127,6 @@ class DatabaseConfiguration(BaseModel):
             sqlite_path=self.sqlite_path,
         )
 
-    # -------------------------------------------------------------------------
-    def public_dict(self) -> dict[str, Any]:
-        values = self.model_dump(mode="json", exclude={"password"})
-        values["password_configured"] = bool(self.password)
-        return values
-
 
 ###############################################################################
 class _StoredDatabaseConfiguration(BaseModel):

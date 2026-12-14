@@ -2,10 +2,11 @@ from __future__ import annotations
 
 from dataclasses import dataclass
 from pathlib import Path
-import re
 from typing import Any, Literal
 
 from pydantic import BaseModel, Field
+
+from xreport_inference.common.inference_manifest import is_pinned_revision
 
 
 ###############################################################################
@@ -50,8 +51,6 @@ InstallationState = Literal[
 ModelOrigin = Literal["public", "custom"]
 HardwareDemand = Literal["low", "moderate", "high", "very_high"]
 AccessPolicy = Literal["open", "gated"]
-
-_REVISION_PATTERN = re.compile(r"^[0-9a-f]{40}$")
 
 
 ###############################################################################
@@ -149,7 +148,7 @@ class InferenceManifestEntry(BaseModel):
     # -------------------------------------------------------------------------
     @staticmethod
     def _validate_revision(value: str, field_name: str) -> str:
-        if not _REVISION_PATTERN.fullmatch(value):
+        if not is_pinned_revision(value):
             raise ValueError(f"{field_name} must be an exact 40-character commit SHA")
         return value
 

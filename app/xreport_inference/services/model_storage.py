@@ -15,12 +15,8 @@ from xreport_shared.common.path import (
 from xreport_inference.services.model_installation import (
     InstallationError,
     ModelInstallationManager,
+    repository_slug,
 )
-
-
-###############################################################################
-def _slug(repository_id: str) -> str:
-    return repository_id.replace("/", "__").replace("\\", "__")
 
 
 ###############################################################################
@@ -78,7 +74,7 @@ class ModelStorageLifecycle:
         """Delete only project-local files owned by one public repository."""
         lock = self.manager._lock_for(repository_id)
         with lock:
-            slug = _slug(repository_id)
+            slug = repository_slug(repository_id)
             roots = [
                 self.installed_dir / slug,
                 self.rollback_dir / slug,
@@ -125,7 +121,7 @@ class ModelStorageLifecycle:
                             bytes_freed += self._remove_tree(
                                 model_root, root_dir=self.root_dir
                             )
-                            deleted_paths.append(self.manager._relative(model_root))
+                            deleted_paths.append(self.manager.relative_path(model_root))
                             if operation_root.exists() and not any(
                                 operation_root.iterdir()
                             ):
@@ -133,12 +129,12 @@ class ModelStorageLifecycle:
                     continue
                 if root.exists():
                     bytes_freed += self._remove_tree(root, root_dir=self.root_dir)
-                    deleted_paths.append(self.manager._relative(root))
+                    deleted_paths.append(self.manager.relative_path(root))
             metadata_path = self.manager._metadata_path(repository_id)
             if metadata_path.exists():
                 bytes_freed += metadata_path.stat().st_size
                 metadata_path.unlink()
-                deleted_paths.append(self.manager._relative(metadata_path))
+                deleted_paths.append(self.manager.relative_path(metadata_path))
             return {
                 "repository_id": repository_id,
                 "state": "not_installed",

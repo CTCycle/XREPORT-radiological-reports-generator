@@ -51,7 +51,7 @@ class InstallationTarget:
 
 
 ###############################################################################
-def _slug(repository_id: str) -> str:
+def repository_slug(repository_id: str) -> str:
     return repository_id.replace("/", "__").replace("\\", "__")
 
 
@@ -93,11 +93,12 @@ class ModelInstallationManager:
     # -------------------------------------------------------------------------
     @staticmethod
     def _metadata_path(repository_id: str) -> Path:
-        return HF_METADATA_DIR / f"{_slug(repository_id)}.json"
+        return HF_METADATA_DIR / f"{repository_slug(repository_id)}.json"
 
     # -------------------------------------------------------------------------
     @staticmethod
-    def _relative(path: Path) -> str:
+    def relative_path(path: Path) -> str:
+        """Return a portable path suitable for API responses and metadata."""
         resolved = path.resolve()
         try:
             return resolved.relative_to(ROOT_DIR.resolve()).as_posix()
@@ -108,12 +109,6 @@ class ModelInstallationManager:
                 raise InstallationError(
                     "Model path is outside the application runtime and data roots"
                 ) from exc
-
-    # -------------------------------------------------------------------------
-    @classmethod
-    def relative_path(cls, path: Path) -> str:
-        """Return a portable path suitable for API responses and metadata."""
-        return cls._relative(path)
 
     # -------------------------------------------------------------------------
     @staticmethod
@@ -369,7 +364,7 @@ class ModelInstallationManager:
     # -------------------------------------------------------------------------
     @staticmethod
     def _resumable_target(repository_id: str, revision: str) -> Path | None:
-        slug = _slug(repository_id)
+        slug = repository_slug(repository_id)
         candidates = [
             path
             for path in HF_STAGING_DIR.glob(f"*/{slug}/{revision}")
@@ -398,7 +393,7 @@ class ModelInstallationManager:
         removed = 0
         if not HF_STAGING_DIR.exists():
             return removed
-        model_slug = _slug(repository_id)
+        model_slug = repository_slug(repository_id)
         for operation_root in HF_STAGING_DIR.iterdir():
             model_root = operation_root / model_slug
             if not model_root.is_dir() or model_root.is_symlink():
@@ -676,7 +671,7 @@ class ModelInstallationManager:
         repository_id = str(manifest["repository_id"])
         requested_operation_id = operation_id
         operation_id = operation_id or uuid.uuid4().hex
-        target = HF_STAGING_DIR / operation_id / _slug(repository_id) / revision
+        target = HF_STAGING_DIR / operation_id / repository_slug(repository_id) / revision
         lock = self._lock_for(repository_id)
         with lock:
             metadata = self.read_metadata(repository_id)
@@ -809,7 +804,7 @@ class ModelInstallationManager:
                 "candidate": {
                     "operation_id": operation_id,
                     "revision": revision,
-                    "relative_path": self._relative(target),
+                    "relative_path": self.relative_path(target),
                     "file_manifest": verification["files"],
                     "total_bytes": verification["total_bytes"],
                     "remote_metadata": remote,
@@ -832,12 +827,7 @@ class ModelInstallationManager:
             )
 
     # -------------------------------------------------------------------------
-    def activate(
-        self,
-        *,
-        manifest: Mapping[str, Any],
-        target: InstallationTarget,
-    ) -> dict[str, Any]:
+    def activate(self, *, target: InstallationTarget) -> dict[str, Any]:
         repository_id = target.repository_id
         if not target.candidate or not target.operation_id:
             raise InstallationError("Only a staged candidate can be activated")
@@ -852,33 +842,33 @@ class ModelInstallationManager:
                 or not candidate_path.is_dir()
             ):
                 raise InstallationError("The staged model candidate is missing")
-            installed_target = HF_INSTALLED_DIR / _slug(repository_id) / target.revision
+            installed_target = HF_INSTALLED_DIR / repository_slug(repository_id) / target.revision
             installed_target.parent.mkdir(parents=True, exist_ok=True)
             old_active = self._absolute(metadata.get("active_relative_path"))
             rollback: dict[str, Any] | None = None
             if old_active and old_active.is_dir() and old_active != installed_target:
                 rollback_target = (
                     HF_ROLLBACK_DIR
-                    / _slug(repository_id)
+                    / repository_slug(repository_id)
                     / f"{metadata.get('active_revision') or 'active'}-{uuid.uuid4().hex[:8]}"
                 )
                 rollback_target.parent.mkdir(parents=True, exist_ok=True)
                 os.replace(old_active, rollback_target)
                 rollback = {
                     "revision": metadata.get("active_revision"),
-                    "relative_path": self._relative(rollback_target),
+                    "relative_path": self.relative_path(rollback_target),
                 }
             if installed_target.exists() and installed_target != candidate_path:
                 rollback_target = (
                     HF_ROLLBACK_DIR
-                    / _slug(repository_id)
+                    / repository_slug(repository_id)
                     / f"{target.revision}-{uuid.uuid4().hex[:8]}"
                 )
                 rollback_target.parent.mkdir(parents=True, exist_ok=True)
                 os.replace(installed_target, rollback_target)
                 rollback = {
                     "revision": target.revision,
-                    "relative_path": self._relative(rollback_target),
+                    "relative_path": self.relative_path(rollback_target),
                 }
             if candidate_path != installed_target:
                 os.replace(candidate_path, installed_target)
@@ -887,7 +877,7 @@ class ModelInstallationManager:
                 "state": "active",
                 "integrity": "verified",
                 "active_revision": target.revision,
-                "active_relative_path": self._relative(installed_target),
+                "active_relative_path": self.relative_path(installed_target),
                 "file_manifest": candidate.get("file_manifest", {}),
                 "total_bytes": candidate.get("total_bytes", 0),
                 "candidate": None,

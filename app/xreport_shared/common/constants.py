@@ -77,3 +77,13 @@ DATASET_RECORDS_TABLE = "dataset_records"
 TEXT_SANITIZER_VERSION = 1
 TRAINING_SAMPLES_TABLE = "training_samples"
 CHECKPOINT_EVALUATIONS_TABLE = "checkpoint_evaluations"
+
+# [CHECKPOINTS]
+###############################################################################
+# Files every registered checkpoint directory must contain.
+CHECKPOINT_ARTIFACT_FILES = (
+    "saved_model.keras",
+    "configuration/configuration.json",
+    "configuration/metadata.json",
+    "configuration/session_history.json",
+)

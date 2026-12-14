@@ -32,7 +32,6 @@ _STACK_PREFIXES: tuple[tuple[Stack, str], ...] = (
 )
 
 DEFAULT_PRESET_KEY = "xreport-default"
-BEIT_REVISION = ENCODER_REVISION
 
 # Effective settings that decide the shape of a weight tensor. Any other setting
 # (dropout, activations, epsilon, temperature, freezing) leaves every tensor
@@ -169,7 +168,7 @@ def encoder_options() -> list[EncoderOption]:
             id=spec.id,
             label=spec.label,
             repository=spec.repository,
-            revision=BEIT_REVISION,
+            revision=ENCODER_REVISION,
             input_shape=list(IMAGE_SHAPE),
             output_tokens=spec.output_tokens,
             feature_dims=spec.feature_dims,

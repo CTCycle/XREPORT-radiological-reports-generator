@@ -195,16 +195,6 @@ class ProcessDatasetRequest(BaseModel):
 
 
 ###############################################################################
-class ProcessDatasetResponse(BaseModel):
-    success: bool
-    total_samples: int
-    train_samples: int
-    validation_samples: int
-    vocabulary_size: int
-    message: str
-
-
-###############################################################################
 class DatasetStatusResponse(BaseModel):
     has_data: bool
     row_count: int

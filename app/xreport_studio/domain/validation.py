@@ -85,17 +85,6 @@ class TextStatistics(BaseModel):
 
 
 ###############################################################################
-class ValidationResponse(BaseModel):
-    """Response model for dataset validation."""
-
-    success: bool
-    message: str
-    pixel_distribution: PixelDistribution | None = None
-    image_statistics: ImageStatistics | None = None
-    text_statistics: TextStatistics | None = None
-
-
-###############################################################################
 class ValidationRunMetricModel(BaseModel):
     """A metric computed by a run and how many records it covered."""
 
@@ -207,15 +196,6 @@ class CheckpointEvaluationResults(BaseModel):
     loss: float | None = None
     accuracy: float | None = None
     bleu_score: float | None = None
-
-
-###############################################################################
-class CheckpointEvaluationResponse(BaseModel):
-    """Response model for checkpoint evaluation."""
-
-    success: bool
-    message: str
-    results: CheckpointEvaluationResults | None = None
 
 
 ###############################################################################

@@ -8,6 +8,7 @@ import re
 import stat
 import zipfile
 
+from xreport_shared.common.constants import CHECKPOINT_ARTIFACT_FILES
 from xreport_shared.domain.checkpoint_exchange import ManifestFile
 
 MANIFEST_NAME = "manifest.json"
@@ -19,12 +20,6 @@ MAX_TOTAL_BYTES = 6 * 1024**3
 MAX_COMPRESSION_RATIO = 1000
 COPY_CHUNK_BYTES = 1024 * 1024
 
-CORE_FILES = (
-    "saved_model.keras",
-    "configuration/configuration.json",
-    "configuration/metadata.json",
-    "configuration/session_history.json",
-)
 _SEGMENT = re.compile(r"^[A-Za-z0-9][A-Za-z0-9._-]{0,127}$")
 _ALLOWED_PREFIXES = ("tokenizer", "encoder")
 
@@ -52,7 +47,7 @@ class ArchiveEntry:
 ###############################################################################
 def is_allowed_member(name: str) -> bool:
     """Return whether an archive member name is part of the exchange contract."""
-    if name == MANIFEST_NAME or name in CORE_FILES:
+    if name == MANIFEST_NAME or name in CHECKPOINT_ARTIFACT_FILES:
         return True
     parts = name.split("/")
     if parts[0] not in _ALLOWED_PREFIXES or not 2 <= len(parts) <= 6:

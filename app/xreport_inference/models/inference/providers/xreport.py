@@ -9,6 +9,7 @@ from typing import Any
 
 from PIL import Image, ImageOps
 
+from xreport_shared.common.constants import CHECKPOINT_ARTIFACT_FILES
 from xreport_inference.domain.inference import InferenceImage
 
 
@@ -37,12 +38,7 @@ class XReportCheckpointProvider:
                 f"Checkpoint artifact directory is missing: {checkpoint_path}"
             )
         model_path = checkpoint_path / "saved_model.keras"
-        required_files = (
-            model_path,
-            checkpoint_path / "configuration" / "configuration.json",
-            checkpoint_path / "configuration" / "metadata.json",
-            checkpoint_path / "configuration" / "session_history.json",
-        )
+        required_files = [checkpoint_path / name for name in CHECKPOINT_ARTIFACT_FILES]
         if not all(path.is_file() for path in required_files):
             raise FileNotFoundError(f"Checkpoint is incomplete: {checkpoint_path.name}")
         if not zipfile.is_zipfile(model_path):
@@ -134,7 +130,3 @@ class XReportCheckpointProvider:
             )
             report_progress(image_index, len(images), reports, inference_metadata)
         return reports
-
-    # -------------------------------------------------------------------------
-    def unload(self) -> None:
-        """Keras checkpoint models are scoped to a single generation request."""
